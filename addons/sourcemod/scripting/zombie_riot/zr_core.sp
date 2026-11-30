@@ -772,6 +772,7 @@ char s_MissionClient[64]; // Who hired us for the current job
 
 // Custom patches.
 #include "custom/addons/weapon_flare.sp"
+#include "custom/addons/weapon_wand_freeze.sp"
 
 void ZR_PluginLoad()
 {
