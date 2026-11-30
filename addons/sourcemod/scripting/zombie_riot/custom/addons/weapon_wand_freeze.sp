@@ -367,24 +367,24 @@ static void Weapon_Wand_Freeze_SharedAttack(int client, int weapon, int count)
 	
 	delete swingTrace;
 	
-	float castTime = 1.25;
+	float castTime = 1.0;
 	switch (Wand_Freeze_CurrentPap[client])
 	{
 		case 1:
 		{
-			castTime = 1.15;
+			castTime = 0.95;
 		}
 		case 2:
 		{
-			castTime = 1.1;
+			castTime = 0.9;
 		}
 		case 3:
 		{
-			castTime = 1.0;
+			castTime = 0.85;
 		}
 		case 4:
 		{
-			castTime = 0.95;
+			castTime = 0.8;
 		}
 	}
 	
