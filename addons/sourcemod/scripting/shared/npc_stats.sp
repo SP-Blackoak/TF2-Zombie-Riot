@@ -715,6 +715,7 @@ methodmap CClotBody < CBaseCombatCharacter
 			locomotion.SetCallback(LocomotionCallback_ClimbUpToLedge, TriesClimbingUpLedge);
 			npcstats.ZRHook_HandleAnimEvent(CBaseAnimating_HandleAnimEvent);
 			h_NpcSolidHookType[npc] = DHookRaw(g_hGetSolidMask, true, view_as<Address>(baseNPC.GetBody()));
+			SolidMaskBody_Set(npc, view_as<Address>(baseNPC.GetBody()));
 			SetEntProp(npc, Prop_Data, "m_bloodColor", -1); //Don't bleed
 		}
 		if(NpcTypeLogic == STATIONARY_NPC)
@@ -4138,6 +4139,8 @@ static void OnDestroy_Global(CClotBody body, int Type)
 			PrintToConsoleAll("Somehow Failed to unhook h_NpcSolidHookType");
 		}
 	}
+	h_NpcSolidHookType[body.index] = 0;
+	SolidMaskBody_Clear(body.index);
 	b_ThisWasAnNpc[body.index] = false;
 	b_NpcHasDied[body.index] = true;
 	b_StaticNPC[body.index] = false;
@@ -6533,6 +6536,7 @@ public void NpcBaseThink(int iNPC)
 			}
 			h_NpcCollissionHookType[iNPC] = 0;
 			h_NpcSolidHookType[iNPC] = 0;
+			SolidMaskBody_Clear(iNPC);
 			RemoveFromNpcPathList(npc);
 		}
 		SDKUnhook(iNPC, SDKHook_Think, NpcBaseThink);
@@ -8112,10 +8116,56 @@ int GetSolidMask(int npc)
 	return Solidity;
 }
 
+// Map body address -> entity so the hook never dereferences pThis.
+static StringMap g_SolidMaskBodies;
+static Address g_SolidMaskBodyAddr[MAXENTITIES];
+
+static void SolidMaskBody_Key(Address addr, char[] key, int len)
+{
+	FormatEx(key, len, "%x", addr);
+}
+
+void SolidMaskBody_Set(int entity, Address addr)
+{
+	if(g_SolidMaskBodies == null)
+		g_SolidMaskBodies = new StringMap();
+
+	SolidMaskBody_Clear(entity);
+	char key[16];
+	SolidMaskBody_Key(addr, key, sizeof(key));
+	g_SolidMaskBodies.SetValue(key, EntIndexToEntRef(entity));
+	g_SolidMaskBodyAddr[entity] = addr;
+}
+
+void SolidMaskBody_Clear(int entity)
+{
+	if(g_SolidMaskBodies == null || g_SolidMaskBodyAddr[entity] == Address_Null)
+		return;
+
+	char key[16];
+	SolidMaskBody_Key(g_SolidMaskBodyAddr[entity], key, sizeof(key));
+	int ref;
+	if(g_SolidMaskBodies.GetValue(key, ref) && EntRefToEntIndex(ref) == entity)
+		g_SolidMaskBodies.Remove(key);
+	g_SolidMaskBodyAddr[entity] = Address_Null;
+}
+
 public MRESReturn IBody_GetSolidMask(Address pThis, Handle hReturn, Handle hParams)			  
 { 
-	int EntitySolidMask = view_as<int>(view_as<INextBotComponent>(pThis).GetBot().GetEntity());
-	DHookSetReturn(hReturn, GetSolidMask(EntitySolidMask)); 
+	if(g_SolidMaskBodies == null)
+		return MRES_Ignored;
+
+	char key[16];
+	SolidMaskBody_Key(pThis, key, sizeof(key));
+	int ref;
+	if(!g_SolidMaskBodies.GetValue(key, ref))
+		return MRES_Ignored;
+
+	int entity = EntRefToEntIndex(ref);
+	if(entity <= 0 || g_SolidMaskBodyAddr[entity] != pThis)
+		return MRES_Ignored;
+
+	DHookSetReturn(hReturn, GetSolidMask(entity)); 
 	return MRES_Supercede; 
 }
 
