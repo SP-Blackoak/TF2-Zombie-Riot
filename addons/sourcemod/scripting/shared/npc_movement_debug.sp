@@ -85,6 +85,7 @@ void NpcMovementDebug_Log(int entity, float stationary)
 	float origin[3], velocity[3];
 	GetEntPropVector(entity, Prop_Data, "m_vecAbsOrigin", origin);
 	GetEntPropVector(entity, Prop_Data, "m_vecAbsVelocity", velocity);
+	NpcMovementDebug_Collision(file, entity, origin);
 	int slot = -1;
 	for(int i; i < i_MaxcountNpcTotal; i++)
 	{
@@ -137,10 +138,141 @@ void NpcMovementDebug_Log(int entity, float stationary)
 	LogToFileEx(file, "ref=%d acceleration=%.1f frictionForward=%.2f frictionSideways=%.2f",
 		EntIndexToEntRef(entity), npc.GetBaseNPC().flAcceleration,
 		npc.GetBaseNPC().flFrictionForward, npc.GetBaseNPC().flFrictionSideways);
+	float bodyMins[3], bodyMaxs[3];
+	npc.GetBaseNPC().GetBody().GetHullMins(bodyMins);
+	npc.GetBaseNPC().GetBody().GetHullMaxs(bodyMaxs);
+	LogToFileEx(file, "ref=%d bodyMask=%x bodyMins=(%.1f %.1f %.1f) bodyMaxs=(%.1f %.1f %.1f)",
+		EntIndexToEntRef(entity), npc.GetBaseNPC().GetBody().GetSolidMask(), bodyMins[0], bodyMins[1], bodyMins[2], bodyMaxs[0], bodyMaxs[1], bodyMaxs[2]);
+	NpcMovementDebug_Hull(file, entity, "spawn-body", origin, origin, false, true);
+	float motion[3], locoVelocity[3];
+	npc.GetLocomotion().GetMotionVector(motion);
+	npc.GetLocomotion().GetVelocity(locoVelocity);
+	LogToFileEx(file, "ref=%d desiredSpeed=%.1f speedLimit=%.1f onGround=%d ground=%d locoVelocity=(%.2f %.2f %.2f) motion=(%.3f %.3f %.3f)",
+		EntIndexToEntRef(entity), npc.GetLocomotion().GetDesiredSpeed(), npc.GetLocomotion().GetSpeedLimit(),
+		npc.GetLocomotion().IsOnGround(), npc.GetLocomotion().GetGround(),
+		locoVelocity[0], locoVelocity[1], locoVelocity[2], motion[0], motion[1], motion[2]);
 	// A stale/missing slot must not be used as an extension pointer.
 	if(slot >= 0 && GetEntProp(entity, Prop_Data, "zr_pPath") == view_as<int>(g_NpcPathFollower[slot]))
 	{
 		LogToFileEx(file, "ref=%d pathValid=%d pathLength=%.1f pathAge=%.1f",
 			EntIndexToEntRef(entity), npc.GetPathFollower().IsValid(), npc.GetPathFollower().GetLength(), npc.GetPathFollower().GetAge());
+		if(npc.GetPathFollower().IsValid())
+		{
+			Segment goal = npc.GetPathFollower().GetCurrentGoal();
+			if(view_as<int>(goal) != 0)
+			{
+				float goalPos[3], end[3], direction[3];
+				goal.GetPosition(goalPos);
+				LogToFileEx(file, "ref=%d goal=(%.1f %.1f %.1f) goalType=%d goalHow=%d goalArea=%x goalDistance=%.1f hindrance=%d",
+					EntIndexToEntRef(entity), goalPos[0], goalPos[1], goalPos[2], goal.Type, goal.How, goal.Area,
+					GetVectorDistance(origin, goalPos), npc.GetPathFollower().GetHindrance());
+				SubtractVectors(goalPos, origin, direction);
+				direction[2] = 0.0;
+				float distance = NormalizeVector(direction, direction);
+				ScaleVector(direction, distance < 32.0 ? distance : 32.0);
+				AddVectors(origin, direction, end);
+				NpcMovementDebug_Hull(file, entity, "goal32", origin, end, false);
+				NpcMovementDebug_Hull(file, entity, "goal32-world", origin, end, true);
+				NpcMovementDebug_Hull(file, entity, "goal32-body", origin, end, false, true);
+				float raised[3];
+				raised = origin;
+				raised[2] += 18.0;
+				end[2] += 18.0;
+				NpcMovementDebug_Hull(file, entity, "goal32-raised18", raised, end, false);
+			}
+		}
 	}
+}
+
+void NpcMovementDebug_Collision(const char[] file, int entity, const float origin[3])
+{
+	float mins[3], maxs[3];
+	GetEntPropVector(entity, Prop_Data, "m_vecMins", mins);
+	GetEntPropVector(entity, Prop_Data, "m_vecMaxs", maxs);
+	LogToFileEx(file, "ref=%d collisionDebug=2 mins=(%.1f %.1f %.1f) maxs=(%.1f %.1f %.1f) solidType=%d solidFlags=%x collisionGroup=%d groundEnt=%d parent=%d team=%d selfTeamCollision=%d carriedIgnore=%d",
+		EntIndexToEntRef(entity), mins[0], mins[1], mins[2], maxs[0], maxs[1], maxs[2],
+		GetEntProp(entity, Prop_Send, "m_nSolidType"), GetEntProp(entity, Prop_Send, "m_usSolidFlags"),
+		GetEntProp(entity, Prop_Send, "m_CollisionGroup"), GetEntPropEnt(entity, Prop_Send, "m_hGroundEntity"),
+		GetEntPropEnt(entity, Prop_Data, "m_hMoveParent"), GetTeam(entity), b_AllowCollideWithSelfTeam[entity], b_ThisEntityIgnoredBeingCarried[entity]);
+	NpcMovementDebug_Hull(file, entity, "spawn", origin, origin, false);
+	NpcMovementDebug_Hull(file, entity, "spawn-world", origin, origin, true);
+	int overlaps;
+	for(int other = 1; other < MAXENTITIES; other++)
+	{
+		if(other == entity || !IsValidEntity(other) || !HasEntProp(other, Prop_Data, "m_vecMins")
+			|| !HasEntProp(other, Prop_Data, "m_vecMaxs") || !HasEntProp(other, Prop_Send, "m_nSolidType"))
+			continue;
+		if(other <= MaxClients && (!IsClientInGame(other) || !IsPlayerAlive(other)))
+			continue;
+		float otherPos[3], otherMins[3], otherMaxs[3];
+		GetEntPropVector(other, Prop_Data, "m_vecAbsOrigin", otherPos);
+		GetEntPropVector(other, Prop_Data, "m_vecMins", otherMins);
+		GetEntPropVector(other, Prop_Data, "m_vecMaxs", otherMaxs);
+		bool overlap = true;
+		for(int axis; axis < 3; axis++)
+		{
+			if(origin[axis] + maxs[axis] <= otherPos[axis] + otherMins[axis]
+				|| origin[axis] + mins[axis] >= otherPos[axis] + otherMaxs[axis])
+				overlap = false;
+		}
+		if(!overlap)
+			continue;
+		overlaps++;
+		if(overlaps <= 16)
+			NpcMovementDebug_Entity(file, entity, other, "overlapCandidate");
+	}
+	LogToFileEx(file, "ref=%d overlapCandidates=%d loggedLimit=16", EntIndexToEntRef(entity), overlaps);
+}
+
+void NpcMovementDebug_Entity(const char[] file, int entity, int other, const char[] label)
+{
+	if(other < 0 || !IsValidEntity(other))
+		return;
+	char classname[64], targetname[128];
+	GetEntityClassname(other, classname, sizeof(classname));
+	GetEntPropString(other, Prop_Data, "m_iName", targetname, sizeof(targetname));
+	LogToFileEx(file, "ref=%d %s ent=%d otherRef=%d class=%s name=%s solidType=%d solidFlags=%x collisionGroup=%d parent=%d owner=%d team=%d selfTeamCollision=%d cantCollide=%d brush=%d",
+		EntIndexToEntRef(entity), label, other, EntIndexToEntRef(other), classname, targetname,
+		GetEntProp(other, Prop_Send, "m_nSolidType"), GetEntProp(other, Prop_Send, "m_usSolidFlags"),
+		GetEntProp(other, Prop_Send, "m_CollisionGroup"), GetEntPropEnt(other, Prop_Data, "m_hMoveParent"),
+		(HasEntProp(other, Prop_Send, "m_hOwnerEntity") ? GetEntPropEnt(other, Prop_Send, "m_hOwnerEntity") : -1), GetTeam(other), b_AllowCollideWithSelfTeam[other], b_CantCollidie[other], b_is_a_brush[other]);
+}
+
+void NpcMovementDebug_Hull(const char[] file, int entity, const char[] label, const float start[3], const float end[3], bool worldOnly, bool useBody = false)
+{
+	float mins[3], maxs[3];
+	GetEntPropVector(entity, Prop_Data, "m_vecMins", mins);
+	GetEntPropVector(entity, Prop_Data, "m_vecMaxs", maxs);
+	int mask = MASK_NPCSOLID;
+	if(useBody)
+	{
+		CClotBody npc = view_as<CClotBody>(entity);
+		npc.GetBaseNPC().GetBody().GetHullMins(mins);
+		npc.GetBaseNPC().GetBody().GetHullMaxs(maxs);
+		mask = npc.GetBaseNPC().GetBody().GetSolidMask();
+	}
+	Handle trace = TR_TraceHullFilterEx(start, end, mins, maxs, mask,
+		NpcMovementDebug_TraceFilter, worldOnly ? -entity : entity);
+	int hit = TR_GetEntityIndex(trace);
+	LogToFileEx(file, "ref=%d hull=%s mask=%x startSolid=%d allSolid=%d fraction=%.3f hit=%d",
+		EntIndexToEntRef(entity), label, mask, TR_StartSolid(trace), TR_AllSolid(trace), TR_GetFraction(trace), hit);
+	delete trace;
+	if(hit > 0)
+		NpcMovementDebug_Entity(file, entity, hit, label);
+}
+
+public bool NpcMovementDebug_TraceFilter(int other, int contentsMask, any data)
+{
+	if(data < 0)
+		return other == 0;
+	if(other == data)
+		return false;
+	if(other > 0 && IsValidEntity(other))
+	{
+		if(GetEntPropEnt(other, Prop_Data, "m_hMoveParent") == data)
+			return false;
+		if(HasEntProp(other, Prop_Send, "m_hOwnerEntity") && GetEntPropEnt(other, Prop_Send, "m_hOwnerEntity") == data)
+			return false;
+	}
+	return true;
 }
