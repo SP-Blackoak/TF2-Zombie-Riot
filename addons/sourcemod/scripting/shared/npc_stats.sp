@@ -1,11 +1,3 @@
-#if defined ZR
-float f_NpcDebugPathUpdate[MAXENTITIES];
-float f_NpcDebugThinkSuccess[MAXENTITIES];
-int i_NpcDebugThinkError[MAXENTITIES];
-float f_NpcDebugComputeAt[MAXENTITIES];
-bool b_NpcDebugComputeSuccess[MAXENTITIES];
-#endif
-
 #pragma semicolon 1
 #pragma newdecls required
 
@@ -519,17 +511,6 @@ void NpcStats_OnMapEnd()
 	}
 }
 
-Handle DHookCreateEx(Handle gc, const char[] key, HookType hooktype, ReturnType returntype, ThisPointerType thistype, DHookCallback callback)
-{
-	int iOffset = GameConfGetOffset(gc, key);
-	if(iOffset == -1)
-	{
-		SetFailState("Failed to get offset of %s", key);
-		return null;
-	}
-	
-	return DHookCreate(iOffset, hooktype, returntype, thistype, callback);
-}
 #define NORMAL_NPC 0
 #define STATIONARY_NPC 1
 
@@ -722,8 +703,7 @@ methodmap CClotBody < CBaseCombatCharacter
 			locomotion.SetCallback(LocomotionCallback_IsEntityTraversable, IsEntityTraversable);
 			locomotion.SetCallback(LocomotionCallback_ClimbUpToLedge, TriesClimbingUpLedge);
 			npcstats.ZRHook_HandleAnimEvent(CBaseAnimating_HandleAnimEvent);
-			h_NpcSolidHookType[npc] = DHookRaw(g_hGetSolidMask, true, view_as<Address>(baseNPC.GetBody()));
-			SolidMaskBody_Set(npc, view_as<Address>(baseNPC.GetBody()));
+			SolidMaskBody_Register(npc, view_as<Address>(baseNPC.GetBody()));
 			SetEntProp(npc, Prop_Data, "m_bloodColor", -1); //Don't bleed
 		}
 		if(NpcTypeLogic == STATIONARY_NPC)
@@ -2857,12 +2837,7 @@ methodmap CClotBody < CBaseCombatCharacter
 			
 			if(this.m_bPathing)
 			{
-#if defined ZR
-				b_NpcDebugComputeSuccess[this.index] = this.GetPathFollower().ComputeToTarget(this.GetBot(), target);
-				f_NpcDebugComputeAt[this.index] = GetGameTime();
-#else
 				this.GetPathFollower().ComputeToTarget(this.GetBot(), target);
-#endif
 				float DistanceCheck[3];
 				GetEntPropVector(target, Prop_Data, "m_vecAbsOrigin", DistanceCheck);
 				AddDelayPather(this.index, DistanceCheck);
@@ -2949,24 +2924,14 @@ methodmap CClotBody < CBaseCombatCharacter
 			
 			if(this.m_bPathing)
 			{
-#if defined ZR
-				b_NpcDebugComputeSuccess[this.index] = this.GetPathFollower().ComputeToPos(this.GetBot(), vec);
-				f_NpcDebugComputeAt[this.index] = GetGameTime();
-#else
 				this.GetPathFollower().ComputeToPos(this.GetBot(), vec);
-#endif
 				AddDelayPather(this.index, vec);
 			}
 		}
 	}
 	public void SetGoalTowerDefense(const float vec[3])
 	{	
-#if defined ZR
-		b_NpcDebugComputeSuccess[this.index] = this.GetPathFollower().ComputeToPos(this.GetBot(), vec);
-		f_NpcDebugComputeAt[this.index] = GetGameTime();
-#else
 		this.GetPathFollower().ComputeToPos(this.GetBot(), vec);
-#endif
 	}
 	public void FaceTowards(float vecGoal[3], float turnrate = 250.0, bool TurnOnWalk = false)
 	{
@@ -3921,9 +3886,6 @@ methodmap CClotBody < CBaseCombatCharacter
 			if(this.m_bPathing)
 			{
 				this.GetPathFollower().Update(this.GetBot());
-#if defined ZR
-				f_NpcDebugPathUpdate[this.index] = GetGameTime();
-#endif
 			}
 
 			this.GetBaseNPC().SetBodyMaxs(f3_AvoidOverrideMaxNorm[this.index]);
@@ -4018,7 +3980,9 @@ public void NPC_Base_InitGamedata()
 	PrepSDKCall_AddParameter(SDKType_Vector, SDKPass_ByRef, _, VENCODE_FLAG_COPYBACK);
 	if((g_hGetVectors = EndPrepSDKCall()) == INVALID_HANDLE) SetFailState("Failed to create Virtual Call for CBaseEntity::GetVectors!");
 
-	g_hGetSolidMask			= DHookCreateEx(gamedata, "IBody::GetSolidMask",	   HookType_Raw, ReturnType_Int,   ThisPointer_Address, IBody_GetSolidMask);
+	g_SolidMaskOffset = gamedata.GetOffset("IBody::GetSolidMask");
+	if(g_SolidMaskOffset < 0)
+		SetFailState("Missing IBody::GetSolidMask offset");
 
 
 //	g_iResolveOffset = gamedata.GetOffset("CBaseBoss::m_bResolvePlayerCollisions");
@@ -6727,14 +6691,7 @@ public void NpcBaseThink(int iNPC)
 	{
 		Call_StartFunction(null, func);
 		Call_PushCell(iNPC);
-#if defined ZR
-		int error = Call_Finish();
-		i_NpcDebugThinkError[iNPC] = error;
-		if(!error)
-			f_NpcDebugThinkSuccess[iNPC] = GetGameTime();
-#else
 		Call_Finish();
-#endif
 	}
 	/*
 	if(IsEntityTowerDefense(iNPC))
@@ -8149,9 +8106,36 @@ int GetSolidMask(int npc)
 	return Solidity;
 }
 
-// Map body address -> entity so the hook never dereferences pThis.
+// One detour for CBaseNPC_Body::GetSolidMask. Per-instance virtual hooks
+// share a vtable and have proved unreliable as bodies are created/destroyed.
+// Keep the detour installed for the plugin lifetime; only ownership changes.
+static DynamicDetour g_SolidMaskDetour;
 static StringMap g_SolidMaskBodies;
 static Address g_SolidMaskBodyAddr[MAXENTITIES];
+static int g_SolidMaskBodyRef[MAXENTITIES];
+
+void SolidMaskBody_Register(int entity, Address addr)
+{
+	SolidMaskBody_Set(entity, addr);
+	if(g_SolidMaskDetour == null)
+	{
+		// ZR/CBaseNPC currently support 32-bit servers. Resolve the actual
+		// extension function through its verified IBody slot, without a
+		// platform-specific signature or modifying individual body vtables.
+		Address vtable = view_as<Address>(LoadFromAddress(addr, NumberType_Int32));
+		Address functionAddr = view_as<Address>(LoadFromAddress(vtable + view_as<Address>(g_SolidMaskOffset * 4), NumberType_Int32));
+		g_SolidMaskDetour = new DynamicDetour(functionAddr, CallConv_THISCALL, ReturnType_Int, ThisPointer_Address);
+		if(!g_SolidMaskDetour.Enable(Hook_Pre, IBody_GetSolidMask))
+			SetFailState("Failed to detour CBaseNPC_Body::GetSolidMask");
+	}
+
+	// Verify every new registration immediately, before it can move.
+	CClotBody npc = view_as<CClotBody>(entity);
+	int expected = GetSolidMask(entity);
+	int actual = npc.GetBaseNPC().GetBody().GetSolidMask();
+	if(actual != expected)
+		LogError("NPC collision mask registration failed: ent=%d ref=%d expected=%x actual=%x", entity, EntIndexToEntRef(entity), expected, actual);
+}
 
 static void SolidMaskBody_Key(Address addr, char[] key, int len)
 {
@@ -8166,7 +8150,8 @@ void SolidMaskBody_Set(int entity, Address addr)
 	SolidMaskBody_Clear(entity);
 	char key[16];
 	SolidMaskBody_Key(addr, key, sizeof(key));
-	g_SolidMaskBodies.SetValue(key, EntIndexToEntRef(entity));
+	g_SolidMaskBodyRef[entity] = EntIndexToEntRef(entity);
+	g_SolidMaskBodies.SetValue(key, g_SolidMaskBodyRef[entity]);
 	g_SolidMaskBodyAddr[entity] = addr;
 }
 
@@ -8178,24 +8163,33 @@ void SolidMaskBody_Clear(int entity)
 	char key[16];
 	SolidMaskBody_Key(g_SolidMaskBodyAddr[entity], key, sizeof(key));
 	int ref;
-	if(g_SolidMaskBodies.GetValue(key, ref) && EntRefToEntIndex(ref) == entity)
+	if(g_SolidMaskBodies.GetValue(key, ref) && ref == g_SolidMaskBodyRef[entity])
 		g_SolidMaskBodies.Remove(key);
 	g_SolidMaskBodyAddr[entity] = Address_Null;
+	g_SolidMaskBodyRef[entity] = INVALID_ENT_REFERENCE;
 }
 
-public MRESReturn IBody_GetSolidMask(Address pThis, Handle hReturn, Handle hParams)			  
-{ 
+int SolidMaskBody_GetOwner(Address addr)
+{
 	if(g_SolidMaskBodies == null)
-		return MRES_Ignored;
+		return -1;
 
 	char key[16];
-	SolidMaskBody_Key(pThis, key, sizeof(key));
+	SolidMaskBody_Key(addr, key, sizeof(key));
 	int ref;
 	if(!g_SolidMaskBodies.GetValue(key, ref))
-		return MRES_Ignored;
+		return -1;
 
 	int entity = EntRefToEntIndex(ref);
-	if(entity <= 0 || g_SolidMaskBodyAddr[entity] != pThis)
+	if(entity <= 0 || g_SolidMaskBodyAddr[entity] != addr)
+		return -1;
+	return entity;
+}
+
+public MRESReturn IBody_GetSolidMask(Address pThis, Handle hReturn, Handle hParams)
+{
+	int entity = SolidMaskBody_GetOwner(pThis);
+	if(entity == -1)
 		return MRES_Ignored;
 
 	DHookSetReturn(hReturn, GetSolidMask(entity)); 
@@ -9124,13 +9118,6 @@ public void SetDefaultValuesToZeroNPC(int entity)
 	b_DissapearOnDeath[entity] = false;
 	b_IsGiant[entity] = false;
 	b_Pathing[entity] = false;
-#if defined ZR
-	f_NpcDebugPathUpdate[entity] = 0.0;
-	f_NpcDebugComputeAt[entity] = 0.0;
-	b_NpcDebugComputeSuccess[entity] = false;
-	f_NpcDebugThinkSuccess[entity] = 0.0;
-	i_NpcDebugThinkError[entity] = 0;
-#endif
 	b_Jumping[entity] = false;
 	b_AllowBackWalking[entity] = false;
 	fl_JumpStartTime[entity] = 0.0;

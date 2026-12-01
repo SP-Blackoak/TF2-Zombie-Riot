@@ -714,9 +714,6 @@ int OriginalWeapon_AmmoType[MAXENTITIES];
 #include "master_takedamage.sp"
 #include "npc_default_sounds.sp"	// NPC Stats is required here due to important methodmap
 #include "npc_stats.sp"	// NPC Stats is required here due to important methodmap
-#if defined ZR
-#include "npc_movement_debug.sp"
-#endif
 #include "npc_gibs.sp"	// NPC Stats is required here due to important methodmap
 #include "npc_collision_logic.sp"	// NPC collisions are sepearted for ease
 #include "npc_trace_filters.sp"	// NPC trace filters are sepearted for ease
@@ -836,9 +833,6 @@ public void OnPluginStart()
 	FileNetwork_PluginStart();
 	VScript_PluginStart();
 
-	#if defined ZR
-	NpcMovementDebug_PluginStart();
-#endif
 	RegServerCmd("zr_update_blocked_nav", OnReloadBlockNav, "Reload Nav Blocks");
 	RegAdminCmd("sm_play_viewmodel_anim", Command_PlayViewmodelAnim, ADMFLAG_ROOT, "Testing viewmodel animation manually");
 
