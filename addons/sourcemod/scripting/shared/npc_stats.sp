@@ -1,3 +1,11 @@
+#if defined ZR
+float f_NpcDebugPathUpdate[MAXENTITIES];
+float f_NpcDebugThinkSuccess[MAXENTITIES];
+int i_NpcDebugThinkError[MAXENTITIES];
+float f_NpcDebugComputeAt[MAXENTITIES];
+bool b_NpcDebugComputeSuccess[MAXENTITIES];
+#endif
+
 #pragma semicolon 1
 #pragma newdecls required
 
@@ -2849,7 +2857,12 @@ methodmap CClotBody < CBaseCombatCharacter
 			
 			if(this.m_bPathing)
 			{
+#if defined ZR
+				b_NpcDebugComputeSuccess[this.index] = this.GetPathFollower().ComputeToTarget(this.GetBot(), target);
+				f_NpcDebugComputeAt[this.index] = GetGameTime();
+#else
 				this.GetPathFollower().ComputeToTarget(this.GetBot(), target);
+#endif
 				float DistanceCheck[3];
 				GetEntPropVector(target, Prop_Data, "m_vecAbsOrigin", DistanceCheck);
 				AddDelayPather(this.index, DistanceCheck);
@@ -2936,14 +2949,24 @@ methodmap CClotBody < CBaseCombatCharacter
 			
 			if(this.m_bPathing)
 			{
+#if defined ZR
+				b_NpcDebugComputeSuccess[this.index] = this.GetPathFollower().ComputeToPos(this.GetBot(), vec);
+				f_NpcDebugComputeAt[this.index] = GetGameTime();
+#else
 				this.GetPathFollower().ComputeToPos(this.GetBot(), vec);
+#endif
 				AddDelayPather(this.index, vec);
 			}
 		}
 	}
 	public void SetGoalTowerDefense(const float vec[3])
 	{	
+#if defined ZR
+		b_NpcDebugComputeSuccess[this.index] = this.GetPathFollower().ComputeToPos(this.GetBot(), vec);
+		f_NpcDebugComputeAt[this.index] = GetGameTime();
+#else
 		this.GetPathFollower().ComputeToPos(this.GetBot(), vec);
+#endif
 	}
 	public void FaceTowards(float vecGoal[3], float turnrate = 250.0, bool TurnOnWalk = false)
 	{
@@ -3897,7 +3920,10 @@ methodmap CClotBody < CBaseCombatCharacter
 
 			if(this.m_bPathing)
 			{
-				this.GetPathFollower().Update(this.GetBot());	
+				this.GetPathFollower().Update(this.GetBot());
+#if defined ZR
+				f_NpcDebugPathUpdate[this.index] = GetGameTime();
+#endif
 			}
 
 			this.GetBaseNPC().SetBodyMaxs(f3_AvoidOverrideMaxNorm[this.index]);
@@ -6701,7 +6727,14 @@ public void NpcBaseThink(int iNPC)
 	{
 		Call_StartFunction(null, func);
 		Call_PushCell(iNPC);
+#if defined ZR
+		int error = Call_Finish();
+		i_NpcDebugThinkError[iNPC] = error;
+		if(!error)
+			f_NpcDebugThinkSuccess[iNPC] = GetGameTime();
+#else
 		Call_Finish();
+#endif
 	}
 	/*
 	if(IsEntityTowerDefense(iNPC))
@@ -9091,6 +9124,13 @@ public void SetDefaultValuesToZeroNPC(int entity)
 	b_DissapearOnDeath[entity] = false;
 	b_IsGiant[entity] = false;
 	b_Pathing[entity] = false;
+#if defined ZR
+	f_NpcDebugPathUpdate[entity] = 0.0;
+	f_NpcDebugComputeAt[entity] = 0.0;
+	b_NpcDebugComputeSuccess[entity] = false;
+	f_NpcDebugThinkSuccess[entity] = 0.0;
+	i_NpcDebugThinkError[entity] = 0;
+#endif
 	b_Jumping[entity] = false;
 	b_AllowBackWalking[entity] = false;
 	fl_JumpStartTime[entity] = 0.0;
