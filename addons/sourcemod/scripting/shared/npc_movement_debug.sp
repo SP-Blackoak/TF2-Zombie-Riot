@@ -189,11 +189,11 @@ void NpcMovementDebug_Collision(const char[] file, int entity, const float origi
 	float mins[3], maxs[3];
 	GetEntPropVector(entity, Prop_Data, "m_vecMins", mins);
 	GetEntPropVector(entity, Prop_Data, "m_vecMaxs", maxs);
-	LogToFileEx(file, "ref=%d collisionDebug=2 mins=(%.1f %.1f %.1f) maxs=(%.1f %.1f %.1f) solidType=%d solidFlags=%x collisionGroup=%d groundEnt=%d parent=%d team=%d selfTeamCollision=%d carriedIgnore=%d",
+	LogToFileEx(file, "ref=%d collisionDebug=3 mins=(%.1f %.1f %.1f) maxs=(%.1f %.1f %.1f) solidType=%d solidFlags=%x collisionGroup=%d groundEnt=%d parent=%d team=%d selfTeamCollision=%d carriedIgnore=%d",
 		EntIndexToEntRef(entity), mins[0], mins[1], mins[2], maxs[0], maxs[1], maxs[2],
-		GetEntProp(entity, Prop_Send, "m_nSolidType"), GetEntProp(entity, Prop_Send, "m_usSolidFlags"),
-		GetEntProp(entity, Prop_Send, "m_CollisionGroup"), GetEntPropEnt(entity, Prop_Send, "m_hGroundEntity"),
-		GetEntPropEnt(entity, Prop_Data, "m_hMoveParent"), GetTeam(entity), b_AllowCollideWithSelfTeam[entity], b_ThisEntityIgnoredBeingCarried[entity]);
+		NpcMovementDebug_Int(entity, "m_nSolidType"), NpcMovementDebug_Int(entity, "m_usSolidFlags"),
+		NpcMovementDebug_Int(entity, "m_CollisionGroup"), NpcMovementDebug_Ent(entity, "m_hGroundEntity"),
+		NpcMovementDebug_Ent(entity, "m_hMoveParent"), GetTeam(entity), b_AllowCollideWithSelfTeam[entity], b_ThisEntityIgnoredBeingCarried[entity]);
 	NpcMovementDebug_Hull(file, entity, "spawn", origin, origin, false);
 	NpcMovementDebug_Hull(file, entity, "spawn-world", origin, origin, true);
 	int overlaps;
@@ -230,12 +230,13 @@ void NpcMovementDebug_Entity(const char[] file, int entity, int other, const cha
 		return;
 	char classname[64], targetname[128];
 	GetEntityClassname(other, classname, sizeof(classname));
-	GetEntPropString(other, Prop_Data, "m_iName", targetname, sizeof(targetname));
+	if(HasEntProp(other, Prop_Data, "m_iName"))
+		GetEntPropString(other, Prop_Data, "m_iName", targetname, sizeof(targetname));
 	LogToFileEx(file, "ref=%d %s ent=%d otherRef=%d class=%s name=%s solidType=%d solidFlags=%x collisionGroup=%d parent=%d owner=%d team=%d selfTeamCollision=%d cantCollide=%d brush=%d",
 		EntIndexToEntRef(entity), label, other, EntIndexToEntRef(other), classname, targetname,
-		GetEntProp(other, Prop_Send, "m_nSolidType"), GetEntProp(other, Prop_Send, "m_usSolidFlags"),
-		GetEntProp(other, Prop_Send, "m_CollisionGroup"), GetEntPropEnt(other, Prop_Data, "m_hMoveParent"),
-		(HasEntProp(other, Prop_Send, "m_hOwnerEntity") ? GetEntPropEnt(other, Prop_Send, "m_hOwnerEntity") : -1), GetTeam(other), b_AllowCollideWithSelfTeam[other], b_CantCollidie[other], b_is_a_brush[other]);
+		NpcMovementDebug_Int(other, "m_nSolidType"), NpcMovementDebug_Int(other, "m_usSolidFlags"),
+		NpcMovementDebug_Int(other, "m_CollisionGroup"), NpcMovementDebug_Ent(other, "m_hMoveParent"),
+		NpcMovementDebug_Ent(other, "m_hOwnerEntity"), NpcMovementDebug_Int(other, "m_iTeamNum"), b_AllowCollideWithSelfTeam[other], b_CantCollidie[other], b_is_a_brush[other]);
 }
 
 void NpcMovementDebug_Hull(const char[] file, int entity, const char[] label, const float start[3], const float end[3], bool worldOnly, bool useBody = false)
@@ -269,10 +270,28 @@ public bool NpcMovementDebug_TraceFilter(int other, int contentsMask, any data)
 		return false;
 	if(other > 0 && IsValidEntity(other))
 	{
-		if(GetEntPropEnt(other, Prop_Data, "m_hMoveParent") == data)
+		if(NpcMovementDebug_Ent(other, "m_hMoveParent") == data)
 			return false;
-		if(HasEntProp(other, Prop_Send, "m_hOwnerEntity") && GetEntPropEnt(other, Prop_Send, "m_hOwnerEntity") == data)
+		if(NpcMovementDebug_Ent(other, "m_hOwnerEntity") == data)
 			return false;
 	}
 	return true;
+}
+
+int NpcMovementDebug_Int(int entity, const char[] property)
+{
+	if(HasEntProp(entity, Prop_Data, property))
+		return GetEntProp(entity, Prop_Data, property);
+	if(HasEntProp(entity, Prop_Send, property))
+		return GetEntProp(entity, Prop_Send, property);
+	return -1;
+}
+
+int NpcMovementDebug_Ent(int entity, const char[] property)
+{
+	if(HasEntProp(entity, Prop_Data, property))
+		return GetEntPropEnt(entity, Prop_Data, property);
+	if(HasEntProp(entity, Prop_Send, property))
+		return GetEntPropEnt(entity, Prop_Send, property);
+	return -1;
 }
