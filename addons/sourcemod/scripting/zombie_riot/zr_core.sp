@@ -581,6 +581,7 @@ bool applied_lastmann_buffs_once = false;
 int i_WaveHasFreeplay = 0;
 float fl_MatrixReflect[MAXENTITIES];
 float fl_NextAmmoBoxAnnotation[MAXPLAYERS];
+bool LoudActive = false;
 
 char s_MissionClient[64]; // Who hired us for the current job
 

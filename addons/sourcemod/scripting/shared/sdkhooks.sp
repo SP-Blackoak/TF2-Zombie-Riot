@@ -2701,6 +2701,16 @@ public Action SDKHook_NormalSHook(int clients[MAXPLAYERS], int &numClients, char
 
 #if defined ZR
 
+	int LoudCheck = ZR_IsLoudActive(0);
+	if (LoudCheck == 306)
+	{
+		LoudActive = true;
+	}
+	else
+	{
+		LoudActive = false;
+	}
+
 	if(StrContains(sample, "#", true) != -1)
 	{
 		
