@@ -17,8 +17,6 @@ static GlobalForward OnSpecialModeProgress;
 static GlobalForward OnGiftCollected;
 static GlobalForward OnLoudPrefix;
 
-bool LoudActive = false;
-
 void Natives_PluginLoad()
 {
 	CreateNative("ZR_ApplyKillEffects", Native_ApplyKillEffects);
