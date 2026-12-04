@@ -1,9 +1,5 @@
 #pragma semicolon 1
 #pragma newdecls required
-#define ZRNODUPLICATES
-
-#include <redsunoverparadise>
-#include <redsun_action>
 
 //static float i_WasInUber[MAXPLAYERS] = {0.0,0.0,0.0};
 static float i_WasInMarkedForDeathSilent[MAXPLAYERS] = {0.0,0.0,0.0};
@@ -16,9 +12,6 @@ static float f_LatestDamageRes[MAXPLAYERS];
 static float f_TimeSinceLastRegenStop[MAXPLAYERS];
 static bool b_GaveMarkForDeath[MAXPLAYERS];
 static char MaxAsignPerkNames[MAXPLAYERS][8];
-//Redsun stuff
-const LoadoutItem Earrape = view_as<LoadoutItem>(306);
-const LoadoutItem Silence = view_as<LoadoutItem>(4);
 
 //With high ping our method to change weapons with a click of a button or whtaever breaks.
 //This will be used as a timer to fix this issue
@@ -2712,10 +2705,10 @@ public Action SDKHook_NormalSHook(int clients[MAXPLAYERS], int &numClients, char
 	}
 	else
 	{
-		if (!(flags & SND_STOP) && entity != -1 && HasSpecificBuff(entity, "Quiet Prefix") || Action_IsActionItemActive(Silence))
+		if (!(flags & SND_STOP) && entity != -1 && HasSpecificBuff(entity, "Quiet Prefix"))
 			return Plugin_Handled;
 		
-		if(!LouderSoundStop && entity != -1 && HasSpecificBuff(entity, "Loud Prefix") || Action_IsActionItemActive(Earrape))
+		if(!LouderSoundStop && entity != -1 && HasSpecificBuff(entity, "Loud Prefix"))
 		{
 			level += 50;
 			LouderSoundStop = true;
