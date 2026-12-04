@@ -37,6 +37,8 @@ enum ZRGiftRarity
 	Mythic
 }
 
+bool LoudActive = false;
+
 /**
  * Applies effects as if an NPC died
  * Old native from early zombie riot subplugins
@@ -292,6 +294,15 @@ forward void ZR_OnSpecialModeProgress(int CurrentFloor, int MaxFloor);
  */
 forward void ZR_OnGiftCollected(int Collector, ZRGiftRarity Rarity)
 
+/**
+ * Called when an NPC gets Loud Prefix
+ * 
+ * @param state		true or false
+ * 
+ * @noreturn
+ */
+forward void ZR_OnLoudPrefix(bool state);
+
 stock int XpToLevel(int xp)
 {
 	return RoundToFloor(Pow(xp / 200.0, 0.5));
@@ -328,5 +339,6 @@ public void __pl_zombie_riot_SetNTVOptional()
 	MarkNativeAsOptional("ZR_OnGetXP");
 	MarkNativeAsOptional("ZR_SetXpAndLevel");
 	MarkNativeAsOptional("ZR_GetXp");
+	MarkNativeAsOptional("ZR_OnLoudPrefix");
 }
 #endif

@@ -15,6 +15,9 @@ static GlobalForward CanRenameNpc;
 static GlobalForward OnWaveEnd;
 static GlobalForward OnSpecialModeProgress;
 static GlobalForward OnGiftCollected;
+static GlobalForward OnLoudPrefix;
+
+bool LoudActive = false;
 
 void Natives_PluginLoad()
 {
@@ -27,6 +30,7 @@ void Natives_PluginLoad()
 	CreateNative("ZR_GetSpecialMode", Native_GetSpecialMode);
 	CreateNative("ZR_SetXpAndLevel", Native_ZR_SetXpAndLevel);
 	CreateNative("ZR_GetXp", Native_ZR_GetXp);
+	CreateNative("ZR_GetLoudPrefix", Native_ZR_OnLoudPrefix);
 
 	OnDifficultySet = new GlobalForward("ZR_OnDifficultySet", ET_Ignore, Param_Cell, Param_String, Param_Cell);
 	OnClientLoaded = new GlobalForward("ZR_OnClientLoaded", ET_Ignore, Param_Cell);
@@ -42,6 +46,7 @@ void Natives_PluginLoad()
 	CanRenameNpc = new GlobalForward("ZR_CanRenameNPCs", ET_Single, Param_Cell);
 	OnWaveEnd = new GlobalForward("ZR_OnWaveEnd", ET_Ignore, Param_Cell, Param_Cell, Param_Cell);
 	OnSpecialModeProgress = new GlobalForward("ZR_OnSpecialModeProgress", ET_Ignore, Param_Cell, Param_Cell);
+	OnLoudPrefix = new GlobalForward("ZR_OnLoudPrefix", ET_Ignore, Param_Cell, Param_Cell);
 
 	RegPluginLibrary("zombie_riot");
 }
@@ -278,6 +283,14 @@ public any Native_ZR_GetXp(Handle plugin, int numParams)
 	int client = GetNativeCell(1);
 	
 	return XP[client];	// :)
+}
+
+public any Native_ZR_OnLoudPrefix(Handle plugin, int numParams)
+{
+	bool prefix = view_as<bool>(GetNativeCell(1));
+	LoudActive = prefix
+
+	return 0;
 }
 
 public any Native_ZR_SetXpAndLevel(Handle plugin, int numParams)

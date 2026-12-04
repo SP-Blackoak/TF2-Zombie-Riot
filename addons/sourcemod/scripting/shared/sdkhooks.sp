@@ -1,6 +1,8 @@
 #pragma semicolon 1
 #pragma newdecls required
 
+#include <zombie_riot>
+
 //static float i_WasInUber[MAXPLAYERS] = {0.0,0.0,0.0};
 static float i_WasInMarkedForDeathSilent[MAXPLAYERS] = {0.0,0.0,0.0};
 static float i_WasInMarkedForDeath[MAXPLAYERS] = {0.0,0.0,0.0};
@@ -2708,7 +2710,7 @@ public Action SDKHook_NormalSHook(int clients[MAXPLAYERS], int &numClients, char
 		if (!(flags & SND_STOP) && entity != -1 && HasSpecificBuff(entity, "Quiet Prefix"))
 			return Plugin_Handled;
 		
-		if(!LouderSoundStop && entity != -1 && HasSpecificBuff(entity, "Loud Prefix"))
+		if(!LouderSoundStop && entity != -1 && HasSpecificBuff(entity, "Loud Prefix") || LoudActive)
 		{
 			level += 50;
 			LouderSoundStop = true;
