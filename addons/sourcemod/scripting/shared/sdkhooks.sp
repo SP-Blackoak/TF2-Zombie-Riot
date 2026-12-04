@@ -1,6 +1,7 @@
 #pragma semicolon 1
 #pragma newdecls required
 
+#include <redsunoverparadise>
 #include <redsun_action>
 
 //static float i_WasInUber[MAXPLAYERS] = {0.0,0.0,0.0};
