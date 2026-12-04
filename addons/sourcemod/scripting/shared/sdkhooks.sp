@@ -1,5 +1,6 @@
 #pragma semicolon 1
 #pragma newdecls required
+#define ZRNODUPLICATES
 
 #include <redsunoverparadise>
 #include <redsun_action>
