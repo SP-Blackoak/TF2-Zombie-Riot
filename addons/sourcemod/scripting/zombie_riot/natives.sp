@@ -30,7 +30,7 @@ void Natives_PluginLoad()
 	CreateNative("ZR_GetSpecialMode", Native_GetSpecialMode);
 	CreateNative("ZR_SetXpAndLevel", Native_ZR_SetXpAndLevel);
 	CreateNative("ZR_GetXp", Native_ZR_GetXp);
-	CreateNative("ZR_GetLoudPrefix", Native_ZR_OnLoudPrefix);
+	CreateNative("ZR_SetLoudPrefix", Native_ZR_OnLoudPrefix);
 
 	OnDifficultySet = new GlobalForward("ZR_OnDifficultySet", ET_Ignore, Param_Cell, Param_String, Param_Cell);
 	OnClientLoaded = new GlobalForward("ZR_OnClientLoaded", ET_Ignore, Param_Cell);
@@ -288,7 +288,7 @@ public any Native_ZR_GetXp(Handle plugin, int numParams)
 public any Native_ZR_OnLoudPrefix(Handle plugin, int numParams)
 {
 	bool prefix = view_as<bool>(GetNativeCell(1));
-	LoudActive = prefix
+	LoudActive = prefix;
 
 	return 0;
 }
