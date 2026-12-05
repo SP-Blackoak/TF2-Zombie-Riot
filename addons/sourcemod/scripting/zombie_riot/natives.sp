@@ -29,6 +29,7 @@ void Natives_PluginLoad()
 	CreateNative("ZR_SetXpAndLevel", Native_ZR_SetXpAndLevel);
 	CreateNative("ZR_GetXp", Native_ZR_GetXp);
 	CreateNative("ZR_SetLoudPrefix", Native_ZR_OnLoudPrefix);
+	MarkNativeAsOptional("ZR_IsLoudActive");
 
 	OnDifficultySet = new GlobalForward("ZR_OnDifficultySet", ET_Ignore, Param_Cell, Param_String, Param_Cell);
 	OnClientLoaded = new GlobalForward("ZR_OnClientLoaded", ET_Ignore, Param_Cell);

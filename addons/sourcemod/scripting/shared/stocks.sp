@@ -1431,6 +1431,8 @@ stock int HealEntityGlobal(int healer,
 			if(GetTeam(receiver) == TFTeam_Red)
 				HealTotal *= 0.75;
 #if defined ZR
+		if(healer > 0 && healer <= MaxClients && healer != receiver && LevelPerks_BenevolenceActive(healer))
+			HealTotal *= 1.33;
 		if(HasSpecificBuff(healer, "Dimensional Turbulence"))
 		{
 			HealTotal *= 1.5;
@@ -3181,12 +3183,10 @@ float ZRStocks_PlayerScalingDynamic(float rebels = 0.5, bool IgnoreMulti = false
 			continue;
 		if(!b_IsPlayerABot[client] && IsClientInGame(client) && GetClientTeam(client)==2 && TeutonType[client] != TEUTON_WAITING)
 		{ 
-			if(!IgnoreLevelLimit && Database_IsCached(client) && Level[client] <= 20)
+			if(!IgnoreLevelLimit && Database_IsCached(client) && Level[client] < 100)
 			{
 				float CurrentLevel = float(Level[client]);
-				CurrentLevel += 20.0;
-				//so lvl 0 is atleast resulting in 0.5 Scaling
-				ScaleReturn += (CurrentLevel / 40.0);
+				ScaleReturn += 0.1 + (0.9 * CurrentLevel / 100.0);
 			}
 			else
 			{

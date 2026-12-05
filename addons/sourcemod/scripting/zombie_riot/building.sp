@@ -474,6 +474,7 @@ static void BuildingMenu(int client)
 
 			if(info.Func != INVALID_FUNCTION)
 				allowed = Object_CanBuild(info.Func, client, count, maxcount);
+			LevelPerks_BuildOverride(client, info.Func, info.Plugin, allowed, count, maxcount);
 			
 			// Hide if maxcount is 0
 			if(maxcount < 1)
@@ -712,7 +713,13 @@ static int BuildingMenuH(Menu menu, MenuAction action, int client, int choice)
 								int metal = GetAmmo(client, Ammo_Metal);
 								int cost = GetCost(client, info, Object_GetMaxHealthMulti(client));
 
-								if(metal >= cost && (info.Func == INVALID_FUNCTION || Object_CanBuild(info.Func, client)))
+								bool CanBuildThis = true;
+								int CountThis;
+								int MaxCountThis = 99;
+								if(info.Func != INVALID_FUNCTION)
+									CanBuildThis = Object_CanBuild(info.Func, client, CountThis, MaxCountThis);
+								LevelPerks_BuildOverride(client, info.Func, info.Plugin, CanBuildThis, CountThis, MaxCountThis);
+								if(metal >= cost && CanBuildThis)
 								{
 									float vecPos[3], vecAng[3];
 									GetClientAbsOrigin(client, vecPos);
@@ -2368,6 +2375,7 @@ public bool BuildingCustomCommand(int client)
 			RitualistCancelTauntDo(client);
 		}
 	}
+	LevelPerks_SelectBuilding(client);
 	int obj=EntRefToEntIndex(i_PlayerToCustomBuilding[client]);
 	if(IsValidEntity(obj) && obj>MaxClients)
 	{

@@ -3731,6 +3731,42 @@
 		"it"	"Più danno, più clip, più velocità d'attacco."
 		"ko"	"-피해량, 장탄수, 공격 속도 증가"
 	}
+	"Soul of Iron Desc"
+	{
+		"en"	"Deal 90％ less damage but become 25％ more resistant to damage\nThis Level Perk is only active while holding a Tank weapon."
+	}
+	"Soul of Severance Desc"
+	{
+		"en"	"Deal up to 90％ more damage,\ntaking damage worth 1/10 of your max HP reduces this bonus by 25％,\nregain 1％ damage bonus every second,\nThe damage bonus can go into the negatives capping at -50％\nThis Level Perk is only active while holding a Melee DPS weapon."
+	}
+	"Soul of Ruina Desc"
+	{
+		"en"	"Half the distance you gain Mana Recharge but triple its effect.\nThis Level Perk is only active while holding a Mage weapon."
+	}
+	"Soul of True Sight Desc"
+	{
+		"en"	"your damage is reduced by up to 50％,\nhowever precision hits increase your damage by 1％,\nyour damage will decay by 1％ every second.\nOnly works on hitscan\nThis Level Perk is only active while holding a Ranged weapon."
+	}
+	"Soul of Benevolence Desc"
+	{
+		"en"	"Your healing is 33％ more effective but you are 25％ more vulnerable to damage\nThis Level Perk is only active while holding a Healer weapon."
+	}
+	"Soul of Ingenuity Desc"
+	{
+		"en"	"You can now build 2 unique buildings at once but can only build one barricade\nThis Level Perk is only active while holding a Builder weapon."
+	}
+	"Ammo Vacuum Desc"
+	{
+		"en"	"Walking over ammo boxes automatically collects ammo from them"
+	}
+	"Soul of Irln Desc"
+	{
+		"en"	"Gain +250 max HP, +250 max Armour, 20％ damage bonus, but you have 0 downs"
+	}
+	"Soul of Artorias Desc"
+	{
+		"en"	"Take 100％ extra damage, for those who seek challenge without hesitation."
+	}
 	"Rapturing Zombies Desc"
 	{
 		"en"	"Rarely do enemies feel the tendency to ascend to heaven."

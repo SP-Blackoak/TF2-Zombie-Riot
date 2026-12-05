@@ -49,11 +49,59 @@ methodmap ObjectAmmobox < ObjectGeneric
 		npc.FuncShowInteractHud = ClotShowInteractHud;
 		func_NPCThink[npc.index] = ClotThink;
 		func_NPCInteract[npc.index] = ClotInteract;
+		WandProjectile_ApplyFunctionToEntity(npc.index, AmmoBoxTouch);
 		npc.SetPlaybackRate(0.5);	
 
 		return npc;
 	}
 }
+
+static void AmmoBoxTouch(int entity, int target)
+{
+	if(target < 1 || target > MaxClients)
+		return;
+
+	if(!b_AmmoVacuum[target])
+		return;
+
+	if(b_ThisEntityIgnored[entity] || b_ThisEntityIgnoredBeingCarried[entity])
+		return;
+
+	if(TeutonType[target] != TEUTON_NONE || dieingstate[target] != 0)
+		return;
+
+	//pseudo starttouch
+	if(IsIn_HitDetectionCooldown(entity,target))
+	{
+		Set_HitDetectionCooldown(entity, target, GetGameTime() + (0.1));
+		return;
+	}
+	Set_HitDetectionCooldown(entity, target, GetGameTime() + (0.1));
+
+	ObjectAmmobox npc = view_as<ObjectAmmobox>(entity);
+	if(!ClotCanUse(npc, target))
+		return;
+
+	int weapon = GetEntPropEnt(target, Prop_Send, "m_hActiveWeapon");
+	if(!IsValidEntity(weapon))
+		return;
+
+	if(i_IsWandWeapon[weapon])
+	{
+		ManaCalculationsBefore(target);
+		if(Current_Mana[target] >= RoundToCeil(max_mana[target] * 2.0))
+			return;
+	}
+	else
+	{
+		int weaponindex = GetEntProp(weapon, Prop_Send, "m_iItemDefinitionIndex");
+		if(!i_WeaponAmmoAdjustable[weapon] && weaponindex != 441 && weaponindex != 35 && !(AmmoBlacklist(GetAmmoType_WeaponPrimary(weapon)) && i_OverrideWeaponSlot[weapon] != 2))
+			return;
+	}
+
+	ClotInteract(target, -1, npc);
+}
+
 
 static void ClotThink(ObjectAmmobox npc)
 {
