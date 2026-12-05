@@ -601,7 +601,7 @@ void Gunsaw_NPCTakeDamage(int victim, int client)
 {
 	if(!CheckInHud() && WeaponTimer[client] && (dieingstate[client] || (GetClientButtons(client) & IN_DUCK)))
 	{
-		if(!dieingstate[client] && i_AmountDowned[client] >= TotalDowns())
+		if(!dieingstate[client] && (i_AmountDowned[client] >= TotalDowns() || b_SoulIrln[client]))
 		{
 			ClientCommand(client, "playgamesound items/medshotno1.wav");
 			SetDefaultHudPosition(client);

@@ -821,7 +821,12 @@ void MageAttackDamageCheck_NpcTakeDamagePost(int victim, int attacker, int weapo
 	float vecTarget[3]; WorldSpaceCenter(attacker, vecTarget );
 	float VecSelfNpc[3]; WorldSpaceCenter(victim, VecSelfNpc);
 	float flDistanceToTarget = GetVectorDistance(vecTarget, VecSelfNpc, true);
-	if(flDistanceToTarget > (500.0 * 500.0))
+	float RechargeRange = 500.0;
+#if defined ZR
+	if(LevelPerks_RuinaActive(attacker))
+		RechargeRange = 250.0;
+#endif
+	if(flDistanceToTarget > (RechargeRange * RechargeRange))
 		return;
 	ApplyStatusEffect(attacker, attacker, "Mana Recharge", 2.0);
 	
@@ -981,6 +986,9 @@ stock bool Damage_PlayerAttacker(int &attacker, float &damage, int &damagetype, 
 {
 #if defined ZR
 	//cant be 0
+	if(attacker > 0)
+		damage *= LevelPerks_DamageDealtMulti(attacker);
+
 	if(attacker > 0 && Rogue_InItallianWrath(weapon))
 		damage *= 2.0;
 	

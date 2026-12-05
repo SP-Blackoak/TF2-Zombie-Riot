@@ -571,6 +571,15 @@ float GlobalCheckDelayAntiLagPlayerScale;
 bool AllowSpecialSpawns;
 int i_AmountDowned[MAXPLAYERS+1];
 
+bool b_SoulIron[MAXPLAYERS+1];
+bool b_SoulRuina[MAXPLAYERS+1];
+bool b_SoulTrueSight[MAXPLAYERS+1];
+bool b_SoulBenevolence[MAXPLAYERS+1];
+bool b_SoulIngenuity[MAXPLAYERS+1];
+bool b_SoulSeverance[MAXPLAYERS+1];
+bool b_AmmoVacuum[MAXPLAYERS+1];
+bool b_SoulIrln[MAXPLAYERS+1];
+
 bool b_IgnoreWarningForReloadBuidling[MAXPLAYERS];
 
 float Building_Collect_Cooldown[MAXENTITIES][MAXPLAYERS];
@@ -581,6 +590,7 @@ bool applied_lastmann_buffs_once = false;
 int i_WaveHasFreeplay = 0;
 float fl_MatrixReflect[MAXENTITIES];
 float fl_NextAmmoBoxAnnotation[MAXPLAYERS];
+bool LoudActive = false;
 
 char s_MissionClient[64]; // Who hired us for the current job
 
@@ -777,6 +787,7 @@ char s_MissionClient[64]; // Who hired us for the current job
 // Custom patches.
 #include "custom/addons/weapon_flare.sp"
 #include "custom/addons/weapon_wand_freeze.sp"
+#include "custom/addons/level_perks.sp"
 
 void ZR_PluginLoad()
 {
@@ -2822,6 +2833,9 @@ stock int MaxArmorCalculation(int ArmorLevel = -1, int client, float multiplyier
 	{
 		Armor_Max = RoundToCeil(float(Armor_Max) * 1.5);
 	}
+	if(b_SoulIrln[client])
+		Armor_Max += 250;
+
 	//half armor if they have this thing, but only if they arent under corrosion.
 	if((f_LivingArmorPenalty[client] > GetGameTime() || (Attributes_Get(client, Attrib_Armor_AliveMode, 0.0)) != 0.0) && Armor_Charge[client] >= 0)
 		multiplyier *= 0.75;	//Armor_Max /= 2;

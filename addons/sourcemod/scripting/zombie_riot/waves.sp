@@ -287,11 +287,29 @@ int Waves_ScaleDuration(int waveCount)
 	return waveCount;
 }
 
+static int Waves_FirstCashRow(int roundIndex)
+{
+	int row = roundIndex * WaveScaling;
+	if(WaveScaling == 2 && (roundIndex % 5) == 4)
+		row++;
+	
+	return row;
+}
+
+static float Waves_MaxEnemyScaling()
+{
+	if(WaveScaling == 2)
+		return 2.64;
+	
+	return zr_maxscaling_untillhp.FloatValue;
+}
+
+
 static int Waves_DefaultRoundCash(int roundIndex)
 {
 	int total;
-	int stop = (roundIndex + 1) * WaveScaling;
-	for(int i = roundIndex * WaveScaling; i < stop; i++)
+	int stop = Waves_FirstCashRow(roundIndex + 1);
+	for(int i = Waves_FirstCashRow(roundIndex); i < stop; i++)
 	{
 		if(i < sizeof(DefaultWaveCash))
 			total += DefaultWaveCash[i];
@@ -448,14 +466,16 @@ static void DoMultiScalingTest(int InPutPlayer, int InPutRebel, float OutPut[9])
 {
 	float playercount = float(InPutPlayer)+(float(InPutRebel) * 0.5);
 
-	if(playercount < 2.0)
-		playercount = 2.0;
+	if(playercount < 1.0)
+		playercount = 1.0;
+	
+	float ScalingInput = playercount;
 	
 	playercount *= 0.88;
-	playercount *= GetScaledPlayerCountMulti(InPutPlayer);
+	playercount *= GetScaledPlayerCountMulti(ScalingInput, _, true);
 
 	if(Dungeon_Mode() || Rogue_Mode())
-		playercount *= GetScaledPlayerCountMulti(InPutPlayer, 0.125);
+		playercount *= GetScaledPlayerCountMulti(float(InPutPlayer), 0.125);
 
 	float multi = playercount / 4.0;
 
@@ -468,7 +488,7 @@ static void DoMultiScalingTest(int InPutPlayer, int InPutRebel, float OutPut[9])
 		TmpeMultiGlobalHighHealthBoss = 0.8;
 
 	//for raids, we want to reduce their HP even more, as that many attacking 1 target is very unlikely.
-	TmpeMultiGlobalHighHealthBoss *= GetScaledPlayerCountMulti(InPutPlayer, 0.3);
+	TmpeMultiGlobalHighHealthBoss *= GetScaledPlayerCountMulti(float(InPutPlayer), 0.3);
 
 	//Enemy bosses AMOUNT
 	float cap = zr_maxsbosscaling_untillhp.FloatValue;
@@ -510,6 +530,10 @@ static void DoMultiScalingTest(int InPutPlayer, int InPutRebel, float OutPut[9])
 		TmpeMultiGlobalHealth = 1.0;
 		TmpeMultiGlobalEnemy = multi;
 	}
+
+	cap = Waves_MaxEnemyScaling();
+	if(TmpeMultiGlobalEnemy > cap)
+		TmpeMultiGlobalEnemy = cap;
 
 	OutPut[3] = TmpeMultiGlobalHealth;
 	OutPut[4] = TmpeMultiGlobalEnemy * ZRModifs_MaxSpawnWaveModif();
@@ -3756,8 +3780,10 @@ void DoGlobalMultiScaling()
 {
 	float playercount = ZRStocks_PlayerScalingDynamic();
 
-	if(playercount < 2.0)
-		playercount = 2.0;
+	if(playercount < 1.0)
+		playercount = 1.0;
+	
+	float ScalingInput = playercount;
 	
 	int PlayersIngame = RoundToNearest(ZRStocks_PlayerScalingDynamic(0.0,true, true));
 	
@@ -3767,12 +3793,12 @@ void DoGlobalMultiScaling()
 		EnableSilentMode = false;
 	
 	playercount *= 0.88;
-	playercount *= GetScaledPlayerCountMulti(PlayersIngame);
+	playercount *= GetScaledPlayerCountMulti(ScalingInput, _, true);
 
 	//We want to reduce scaling for several gamemodes if its above a certain player counts
 	//this is due to buildings not really scaling past 14 players, or the gameplay being very hectic, this is just to circumvent it a lil
 	if(Dungeon_Mode() || Rogue_Mode())
-		playercount *= GetScaledPlayerCountMulti(PlayersIngame, 0.125);
+		playercount *= GetScaledPlayerCountMulti(float(PlayersIngame), 0.125);
 
 	float multi = playercount / 4.0;
 	
@@ -3787,7 +3813,7 @@ void DoGlobalMultiScaling()
 	}
 
 	//for raids, we want to reduce their HP even more, as that many attacking 1 target is very unlikely.
-	MultiGlobalHighHealthBoss *= GetScaledPlayerCountMulti(PlayersIngame, 0.3);
+	MultiGlobalHighHealthBoss *= GetScaledPlayerCountMulti(float(PlayersIngame), 0.3);
 
 	//Enemy bosses AMOUNT
 	float cap = zr_maxsbosscaling_untillhp.FloatValue;
@@ -3833,6 +3859,10 @@ void DoGlobalMultiScaling()
 		MultiGlobalEnemy = multi;
 	}
 
+	cap = Waves_MaxEnemyScaling();
+	if(MultiGlobalEnemy > cap)
+		MultiGlobalEnemy = cap;
+
 	MultiGlobalEnemy *= ZRModifs_MaxSpawnWaveModif();
 	MultiGlobalEnemyBoss *= ZRModifs_MaxSpawnWaveModif();
 
@@ -3871,19 +3901,21 @@ void DoGlobalMultiScaling()
 // Lower values = slower decay, players beyond SCALE_PLAYERCOUNT_CUTOFF contribute much more to scaling, much longer
 // Higher valeus = faster decay, players beyond SCALE_PLAYERCOUNT_CUTOFF contribute much less to scaling, much sooner
 #define SCALE_DROP_RATE             0.043
+#define SCALE_DROP_RATE_PLAYERS     0.0656
 // Lowest possible multiplier for high player counts.
 // Once scaling settles, each player contributes at least 80% of a player, never lower.
 // This only really matters for very high playercounts even beyond 40, simply a safeguard so it can't go into insanity.
 #define SCALE_MIN_MUTIPLIER         0.75
 
 // Returns the effective players for scaling
-float GetScaledPlayerCountMulti(int players, float MultiLessen = 1.0)
+float GetScaledPlayerCountMulti(float players, float MultiLessen = 1.0, bool PlayerCountCurve = false)
 {
-    if (players <= SCALE_PLAYERCOUNT_CUTOFF)
+    if (players <= float(SCALE_PLAYERCOUNT_CUTOFF))
         return 1.0;
     
-    float excess = float(players - SCALE_PLAYERCOUNT_CUTOFF);
-    float multiplier = 1.0 - (1.0 - SCALE_MIN_MUTIPLIER) * (1.0 - Exponential(-(SCALE_DROP_RATE * MultiLessen) * excess));
+    float DropRate = PlayerCountCurve ? SCALE_DROP_RATE_PLAYERS : SCALE_DROP_RATE;
+    float excess = players - float(SCALE_PLAYERCOUNT_CUTOFF);
+    float multiplier = 1.0 - (1.0 - SCALE_MIN_MUTIPLIER) * (1.0 - Exponential(-(DropRate * MultiLessen) * excess));
 
     return multiplier;
 }

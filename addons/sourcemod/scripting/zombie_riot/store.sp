@@ -2017,6 +2017,7 @@ void Store_Reset()
 		CashSpentTotal[c] = 0;
 		CashSpentLoadout[c] = 0;
 		Store_RoleResetClient(c);
+		LevelPerks_ResetClient(c);
 	}
 	static Item item;
 	int length = StoreItems.Length;
@@ -2386,6 +2387,7 @@ void Store_ResetClient(int client)
 	CashSpentTotal[client] = 0;
 	CashSpentLoadout[client] = 0;
 	Store_RoleResetClient(client);
+	LevelPerks_ResetClient(client);
 	StarterCashMode[client] = true;
 	if(CvarInfiniteCash.BoolValue || PapModeDo == PAP_MODE_BUILDING_ONLY)
 	{
@@ -3837,8 +3839,17 @@ static void MenuPage(int client, int section)
 			
 			Config_CreateDescription(ItemArchetype[info.WeaponArchetype], info.Classname, info.Attrib, info.Value, info.Attribs, buffer, sizeof(buffer));
 			
-			TranslateItemName(client, info.Desc, info.Rogue_Desc, info.Rogue_Desc, sizeof(info.Rogue_Desc));
-			menu.SetTitle("%s\n%s\n ", buffer, info.Rogue_Desc);
+			if(info.SpecialAdditionViaNonAttribute >= 16 && info.SpecialAdditionViaNonAttribute <= 23)
+			{
+				char DescShown[400];
+				TranslateItemName(client, info.Desc, info.Rogue_Desc, DescShown, sizeof(DescShown));
+				menu.SetTitle("%s\n%s\n ", buffer, DescShown);
+			}
+			else
+			{
+				TranslateItemName(client, info.Desc, info.Rogue_Desc, info.Rogue_Desc, sizeof(info.Rogue_Desc));
+				menu.SetTitle("%s\n%s\n ", buffer, info.Rogue_Desc);
+			}
 			
 			if(NPCOnly[client] == 2 || NPCOnly[client] == 3)
 			{
@@ -4364,7 +4375,7 @@ static void MenuPage(int client, int section)
 				if((!item.Starter && item.Hidden) || (!item.Owned[client] && !item.Scaled[client]))
 					continue;
 			}
-			else if(!Store_RoleListsItem(client, section, i, item, info, roleFlow))
+			else if(!Store_RoleListsItem(client, section, item, info, roleFlow))
 			{
 				continue;
 			}
@@ -6586,6 +6597,14 @@ void Store_GiveAllInternal(int client, int health, bool removeWeapons = false, b
 	b_RaptureZombie[client] = false;
 	b_ArmorVisualiser[client] = false;
 	b_CanSeeBuildingValues_Force[client] = false;
+	b_SoulIron[client] = false;
+	b_SoulRuina[client] = false;
+	b_SoulTrueSight[client] = false;
+	b_SoulBenevolence[client] = false;
+	b_SoulIngenuity[client] = false;
+	b_SoulSeverance[client] = false;
+	b_AmmoVacuum[client] = false;
+	b_SoulIrln[client] = false;
 	b_Reinforce[client] = false;
 	i_MaxSupportBuildingsLimit[client] = 0;
 	b_PlayerWasAirbornKnockbackReduction[client] = 0;
@@ -7175,6 +7194,25 @@ int Store_GiveItem(int client, int index, bool &use=false, bool &found=false, bo
 					if(info.SpecialAdditionViaNonAttribute == 13)
 					{
 						b_ArmorVisualiser[client] = true;
+					}
+					switch(info.SpecialAdditionViaNonAttribute)
+					{
+						case 16:
+							b_SoulIron[client] = true;
+						case 17:
+							b_SoulRuina[client] = true;
+						case 18:
+							b_SoulTrueSight[client] = true;
+						case 19:
+							b_SoulBenevolence[client] = true;
+						case 20:
+							b_SoulIngenuity[client] = true;
+						case 21:
+							b_SoulSeverance[client] = true;
+						case 22:
+							b_AmmoVacuum[client] = true;
+						case 23:
+							b_SoulIrln[client] = true;
 					}
 					if(info.SpecialAdditionViaNonAttribute == 14)
 					{
@@ -7869,8 +7907,7 @@ void ItemCost(int client, Item item, int &cost)
 	}
 	if(!b_AntiLateSpawn_Allow[client])
 	{
-		//if they are joining late, give them no sales.
-		return;
+		Setup = true;
 	}
 		
 	if(!item.StaleCost)
@@ -8450,6 +8487,15 @@ void Store_WeaponUpgradeByOnePap(int client, int weapon)
 		Store_GiveAll(client, GetClientHealth(client));
 	}
 }
+int Store_HeldWeaponRole(int client)
+{
+	if(!Store_RolesEnabled())
+		return -1;
+
+	return ClientRole[client];
+}
+
+
 int GetAmmoType_WeaponPrimary(int weapon)
 {
 	return OriginalWeapon_AmmoType[weapon];
@@ -8468,6 +8514,13 @@ void TryAndSellOrUnequipItem(int index, Item item, int client, bool ForceUneqip,
 		level = 0;
 	
 	item.GetItemInfo(level, info);
+	if(info.SpecialAdditionViaNonAttribute == 23 && item.Equipped[client] && Waves_Started())
+	{
+		if(PlaySound)
+			ClientCommand(client, "playgamesound items/medshotno1.wav");
+		return;
+	}
+
 	if((info.Cost <= 0 || ForceUneqip) && (item.Equipped[client] && item.GregOnlySell != 2))
 	{
 		int active_weapon = GetEntPropEnt(client, Prop_Send, "m_hActiveWeapon");
@@ -9738,7 +9791,8 @@ static void Store_RoleOnBuy(int client, int index, Item item, const ItemInfo inf
 	if(!ClientRoleLock[client] || StarterCashMode[client] || !Store_RoleLocked(client))
 		ClientRoleLock[client] = info.Role;
 	
-	RequestFrame(Store_RoleAutoEquip, GetClientUserId(client));
+	if(!item.ParentKit)
+		RequestFrame(Store_RoleAutoEquip, GetClientUserId(client));
 }
 
 static void Store_RoleAutoEquip(int userid)
@@ -10314,7 +10368,7 @@ static bool Store_RoleFreeGearLeft(int client)
 	return false;
 }
 
-static bool Store_RoleNodeListsItem(int client, int index, Item item, ItemInfo info)
+static bool Store_RoleNodeListsItem(int client, Item item, ItemInfo info)
 {
 	if(!item.ItemInfos)
 		return false;
@@ -10396,13 +10450,13 @@ static bool Store_RoleInSubList(int client, Item item, ItemInfo info, int list)
 	return (Store_RoleSubOf(client, item, info) == list);
 }
 
-static bool Store_RoleListsItem(int client, int section, int index, Item item, ItemInfo info, bool roleFlow)
+static bool Store_RoleListsItem(int client, int section, Item item, ItemInfo info, bool roleFlow)
 {
 	if(!Store_RolesEnabled())
 		return (item.Section == section);
 	
 	if(RoleListNode)
-		return Store_RoleNodeListsItem(client, index, item, info);
+		return Store_RoleNodeListsItem(client, item, info);
 	
 	if(RoleListAll)
 		return (RoleListCat >= 0 && item.Section == RoleListCat);

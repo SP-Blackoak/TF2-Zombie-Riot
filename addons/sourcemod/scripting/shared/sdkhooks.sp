@@ -1,6 +1,8 @@
 #pragma semicolon 1
 #pragma newdecls required
 
+#include <zombie_riot>
+
 //static float i_WasInUber[MAXPLAYERS] = {0.0,0.0,0.0};
 static float i_WasInMarkedForDeathSilent[MAXPLAYERS] = {0.0,0.0,0.0};
 static float i_WasInMarkedForDeath[MAXPLAYERS] = {0.0,0.0,0.0};
@@ -636,7 +638,7 @@ public void OnPostThink(int client)
 				has_mage_weapon[client] = false;
 				ManaCalculationsBefore(client);
 				if(RegenAutoDo == 4)
-					mana_regen[client] *= 0.2;
+					mana_regen[client] *= (LevelPerks_RuinaActive(client) ? 0.6 : 0.2);
 				//always set this
 
 				Mana_Regen_Tick = true;
@@ -1034,6 +1036,9 @@ public void OnPostThink(int client)
 						
 				}
 				
+#if defined ZR
+				LevelPerks_SelectBuilding(client);
+#endif
 				if(IsValidEntity(i_PlayerToCustomBuilding[client]))
 				{
 					cooldown_time = f_BuildingIsNotReady[client] - GameTime;
@@ -1739,6 +1744,8 @@ public void OnPostThink(int client)
 				int downsleft = TotalDowns();
 
 				downsleft -= i_AmountDowned[client];
+				if(b_SoulIrln[client])
+					downsleft = 0;
 				SDKHooks_UpdateMarkForDeath(client);
 				
 				if(!HudBuffer[0] && CashSpent[client] < 1)
@@ -1854,6 +1861,7 @@ public void Player_OnTakeDamageAlivePost(int victim, int attacker, int inflictor
 		}
 	}
 	ArmorDisplayClient(victim);
+	LevelPerks_OnPlayerHurt(victim, damage);
 #endif
 	RegainTf2Buffs(victim);
 
@@ -2419,6 +2427,8 @@ public Action Player_OnTakeDamageAlive_DeathCheck(int victim, int &attacker, int
 			
 			//there are players still left, down them.
 			int DownsLeft = TotalDowns();
+			if(b_SoulIrln[victim])
+				DownsLeft = i_AmountDowned[victim];
 			if(((SpecterCheckIfAutoRevive(victim) || i_AmountDowned[victim] < DownsLeft)) && !HasSpecificBuff(victim, "Nightmare Terror"))
 			{
 				if(i_CurrentEquippedPerk[victim] & PERK_WHO)
@@ -2621,6 +2631,10 @@ void Replicate_Damage_Medications(int victim, float &damage, int damagetype)
 		//Everything else should be counted as ranged reistance probably.
 	}
 			
+#if defined ZR
+	if(!(damagetype & DMG_FALL))
+		damage *= LevelPerks_DamageTakenMulti(victim);
+#endif
 	value = Attributes_GetOnPlayer(victim, 412, true, false, 1.0);	// Overall damage resistance
 
 	damage *= value;
@@ -2699,6 +2713,19 @@ public Action SDKHook_NormalSHook(int clients[MAXPLAYERS], int &numClients, char
 
 #if defined ZR
 
+	if(GetFeatureStatus(FeatureType_Native, "ZR_IsLoudActive") == FeatureStatus_Available)
+	{
+		int LoudCheck = ZR_IsLoudActive(0);
+		if (LoudCheck == 306)
+		{
+			LoudActive = true;
+		}
+		else
+		{
+			LoudActive = false;
+		}
+	}
+
 	if(StrContains(sample, "#", true) != -1)
 	{
 		
@@ -2708,7 +2735,7 @@ public Action SDKHook_NormalSHook(int clients[MAXPLAYERS], int &numClients, char
 		if (!(flags & SND_STOP) && entity != -1 && HasSpecificBuff(entity, "Quiet Prefix"))
 			return Plugin_Handled;
 		
-		if(!LouderSoundStop && entity != -1 && HasSpecificBuff(entity, "Loud Prefix"))
+		if(!LouderSoundStop && entity != -1 && (HasSpecificBuff(entity, "Loud Prefix") || LoudActive))
 		{
 			level += 50;
 			LouderSoundStop = true;
@@ -3149,6 +3176,8 @@ void SDKHooks_UpdateMarkForDeath(int client, bool force_Clear = false)
 
 	int downsleft = TotalDowns();
 	downsleft -= i_AmountDowned[client];
+	if(b_SoulIrln[client])
+		downsleft = 0;
 	if(HasSpecificBuff(client, "Nightmare Terror"))
 		downsleft = 0;
 	if(!force_Clear && downsleft <= 0 && !SpecterCheckIfAutoRevive(client))

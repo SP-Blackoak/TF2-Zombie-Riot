@@ -977,6 +977,10 @@ public Action NPC_TraceAttack(int victim, int& attacker, int& inflictor, float& 
 #endif
 				{
 					i_HasBeenHeadShotted[victim] = true; //shouldnt count as an actual headshot!
+#if defined ZR
+					if(!WasAlreadyPlayed && ((damagetype & DMG_BULLET) || (damagetype & DMG_BUCKSHOT)))
+						LevelPerks_TrueSightHeadshot(attacker);
+#endif
 				}
 
 				if(i_CurrentEquippedPerk[attacker] & PERK_MARKSMAN_BEER) //I guesswe can make it stack.
@@ -1115,6 +1119,9 @@ public Action NPC_TraceAttack(int victim, int& attacker, int& inflictor, float& 
 		
 		if((damagetype & DMG_BULLET) || (damagetype & DMG_BUCKSHOT))
 		{
+#if defined ZR
+			damage *= LevelPerks_TrueSightMulti(attacker);
+#endif
 			//always have some falloff in this gamemode
 			if(Arena_Mode())
 				if(i_WeaponDamageFalloff[weapon] >= 0.9)
