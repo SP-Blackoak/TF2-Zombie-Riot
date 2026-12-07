@@ -4882,6 +4882,10 @@
 		"it"	"Ordine Lore: (3) Stai cercando di scoprire cos'è lo xeno... Silvester e waldch sono qui per impedirti di essere infettato."
 		"ko"	"설정 순서: (3) 당신은 제노가 무엇인지 알아내려 하고 있습니다…\n실베스터와 왈츠가 당신이 감염되는걸 막기 위해 찾아왔습니다."
 	}
+	"Use Old Fast Mode Wavesets Desc"
+	{
+		"en"	"Play 40 wave format instead of 20 wave format."
+	}
 	"Xeno Hard Desc"
 	{
 		"en"	"You enter the source of the Xeno infection, they're much stronger here, beware..."

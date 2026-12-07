@@ -354,7 +354,7 @@ public Action SeaFounder_RenderTimer(Handle timer, DataPack pack)
 	}
 
 	bool escapeMode = PapModeDo == PAP_MODE_BUILDING_ONLY;
-	int ticks = (CurrentRound[Rounds_Default] >= 39 ? 24 : 8);
+	int ticks = (Waves_ScaleRound(CurrentRound[Rounds_Default]) >= 39 ? 24 : 8);
 	if(escapeMode)
 		ticks /= 2;
 
