@@ -100,6 +100,7 @@ enum struct Vote
 	char Append[64];
 	char Unlock1[64];
 	char Unlock2[64];
+	char VoteList[64];
 	bool Locked;
 }
 
@@ -274,7 +275,12 @@ void Waves_PlayerSpawn(int client)
 int Waves_ScaleRound(int roundIndex)
 {
 	if(WaveScaling > 1 && roundIndex > 0)
+	{
+		if(roundIndex >= (40 / WaveScaling))
+			return roundIndex + 40 - (40 / WaveScaling);
+		
 		return ((roundIndex + 1) * WaveScaling) - 1;
+	}
 	
 	return roundIndex;
 }
@@ -289,6 +295,9 @@ int Waves_ScaleDuration(int waveCount)
 
 static int Waves_FirstCashRow(int roundIndex)
 {
+	if(WaveScaling > 1 && roundIndex >= (40 / WaveScaling))
+		return roundIndex + 40 - (40 / WaveScaling);
+	
 	int row = roundIndex * WaveScaling;
 	if(WaveScaling == 2 && (roundIndex % 5) == 4)
 		row++;
@@ -687,7 +696,7 @@ bool Waves_CallVote(int client, int force = 0)
 				}
 				else
 				{
-					if(levels)
+					if(levels && !vote.VoteList[0])
 						Format(vote.Name, sizeof(vote.Name), "%s (Lv %d)", vote.Name, vote.Level);
 
 					int MenuDo = ITEMDRAW_DISABLED;
@@ -914,6 +923,115 @@ void Waves_MapEnd()
 	ModFuncWeapon = INVALID_FUNCTION;
 }
 
+static int Waves_VoteListEntries(ArrayList list)
+{
+	Vote vote;
+	int count;
+	int length = list.Length;
+	for(int i; i < length; i++)
+	{
+		list.GetArray(i, vote);
+		if(vote.VoteList[0])
+			count++;
+	}
+	return count;
+}
+
+static int Waves_ReadVoteList(const char[] name, ArrayList list)
+{
+	char buffer[PLATFORM_MAX_PATH];
+	BuildPath(Path_SM, buffer, sizeof(buffer), CONFIG_CFG, name);
+	KeyValues kv = new KeyValues("Setup");
+	kv.ImportFromFile(buffer);
+	if(kv.JumpToKey("Waves") && kv.GotoFirstSubKey())
+	{
+		Vote vote;
+		do
+		{
+			kv.GetSectionName(vote.Name, sizeof(vote.Name));
+			kv.GetString("file", vote.Config, sizeof(vote.Config));
+			kv.GetString("desc", vote.Desc, sizeof(vote.Desc));
+			kv.GetString("unlock", vote.Unlock1, sizeof(vote.Unlock1));
+			kv.GetString("unlock2", vote.Unlock2, sizeof(vote.Unlock2));
+			kv.GetString("unlockdesc", vote.Append, sizeof(vote.Append));
+			vote.Level = kv.GetNum("level");
+			vote.VoteList[0] = 0;
+			if(vote.Config[0])
+				list.PushArray(vote);
+		}
+		while(kv.GotoNextKey());
+	}
+	delete kv;
+	return list.Length;
+}
+
+static void Waves_CacheVoteList(const char[] name)
+{
+	ArrayList list = new ArrayList(sizeof(Vote));
+	Waves_ReadVoteList(name, list);
+	
+	char buffer[PLATFORM_MAX_PATH];
+	Vote vote;
+	int length = list.Length;
+	for(int i; i < length; i++)
+	{
+		list.GetArray(i, vote);
+		BuildPath(Path_SM, buffer, sizeof(buffer), CONFIG_CFG, vote.Config);
+		KeyValues wavekv = new KeyValues("Waves");
+		wavekv.ImportFromFile(buffer);
+		bool CacheNpcs = false;
+		if(!FileNetworkLib_Installed())
+			CacheNpcs = true;
+		if(CvarFileNetworkDisable.IntValue >= FILENETWORK_ICONONLY)
+			CacheNpcs = true;
+		Waves_CacheWaves(wavekv, CacheNpcs);
+		delete wavekv;
+	}
+	delete list;
+}
+
+static void Waves_StartVoteList(const char[] name)
+{
+	ArrayList list = new ArrayList(sizeof(Vote));
+	if(!Waves_ReadVoteList(name, list))
+	{
+		LogError("[Config] Vote list '%s' has no wavesets, the vote goes on without that entry", name);
+		Vote vote;
+		int length = Voting.Length;
+		for(int i; i < length; i++)
+		{
+			Voting.GetArray(i, vote);
+			if(!vote.VoteList[0])
+				list.PushArray(vote);
+		}
+	}
+	
+	int limit = CvarVoteLimit.IntValue;
+	if(limit > 0)
+	{
+		while(list.Length > limit)
+		{
+			list.Erase(GetURandomInt() % list.Length);
+		}
+	}
+	
+	delete Voting;
+	Voting = list;
+	
+	Zero(VotedFor);
+	CanReVote = false;
+	VoteEndTime = GetGameTime() + 30.0;
+	MostRecentVoteCancel++;
+	CreateTimer(30.0, Waves_EndVote, MostRecentVoteCancel, TIMER_FLAG_NO_MAPCHANGE);
+	Waves_SetReadyStatus(2);
+	
+	for(int client = 1; client <= MaxClients; client++)
+	{
+		if(IsClientInGame(client) && GetClientTeam(client) == 2)
+			Waves_CallVote(client);
+	}
+}
+
 void Waves_SetupVote(KeyValues map, bool modifierOnly = false)
 {
 	mp_disable_respawn_times.BoolValue = true;
@@ -1047,11 +1165,17 @@ void Waves_SetupVote(KeyValues map, bool modifierOnly = false)
 				kv.GetString("unlock", vote.Unlock1, sizeof(vote.Unlock1));
 				kv.GetString("unlock2", vote.Unlock2, sizeof(vote.Unlock2));
 				kv.GetString("unlockdesc", vote.Append, sizeof(vote.Append));
+				kv.GetString("vote_list", vote.VoteList, sizeof(vote.VoteList));
 				vote.Level = kv.GetNum("level");
 				Voting.PushArray(vote);
 
 				// If we're downloading via downloadstable, add every vote option to that
-				if(!autoSelect && limit < 1 && !FileNetwork_Enabled())
+				if(vote.VoteList[0])
+				{
+					if(!autoSelect && limit < 1 && !FileNetwork_Enabled())
+						Waves_CacheVoteList(vote.VoteList);
+				}
+				else if(!autoSelect && limit < 1 && !FileNetwork_Enabled())
 				{
 					BuildPath(Path_SM, buffer, sizeof(buffer), CONFIG_CFG, vote.Config);
 					KeyValues wavekv = new KeyValues("Waves");
@@ -1074,7 +1198,14 @@ void Waves_SetupVote(KeyValues map, bool modifierOnly = false)
 		{
 			while (Voting.Length > limit)
 			{
-				Voting.Erase(GetURandomInt() % Voting.Length);
+				int listEntries = Waves_VoteListEntries(Voting);
+				if(listEntries && Voting.Length - listEntries < 2)
+					break;
+				
+				int erase = GetURandomInt() % Voting.Length;
+				Voting.GetArray(erase, vote);
+				if(!vote.VoteList[0])
+					Voting.Erase(erase);
 			}
 
 			if(!autoSelect && !FileNetwork_Enabled())
@@ -1083,6 +1214,11 @@ void Waves_SetupVote(KeyValues map, bool modifierOnly = false)
 				for(int i; i < Voting.Length; i++)
 				{
 					Voting.GetArray(i, vote);
+					if(vote.VoteList[0])
+					{
+						Waves_CacheVoteList(vote.VoteList);
+						continue;
+					}
 					
 					BuildPath(Path_SM, buffer, sizeof(buffer), CONFIG_CFG, vote.Config);
 					KeyValues wavekv = new KeyValues("Waves");
@@ -1109,6 +1245,7 @@ void Waves_SetupVote(KeyValues map, bool modifierOnly = false)
 			strcopy(vote.Name, sizeof(vote.Name), "Standard");
 			strcopy(vote.Desc, sizeof(vote.Desc), "Standard Desc");
 			vote.Config[0] = 0;
+			vote.VoteList[0] = 0;
 			vote.Level = 0;
 			VotingMods.PushArray(vote);
 			do
@@ -1210,6 +1347,11 @@ void Waves_SetupVote(KeyValues map, bool modifierOnly = false)
 	{
 		int pos = MapSeed % Voting.Length;
 		Voting.GetArray(pos, vote);
+		if(vote.VoteList[0] && Voting.Length > 1)
+		{
+			pos = (pos + 1) % Voting.Length;
+			Voting.GetArray(pos, vote);
+		}
 		delete Voting;
 		
 		strcopy(LastWaveWas, sizeof(LastWaveWas), vote.Config);
@@ -2084,6 +2226,11 @@ public Action Waves_EndVote(Handle timer, int WhatWasMyCancel)
 			
 			Vote vote;
 			list.GetArray(highest, vote);
+			if(normal && vote.VoteList[0])
+			{
+				Waves_StartVoteList(vote.VoteList);
+				return Plugin_Continue;
+			}
 			
 			if(VotingMods == list)
 			{
