@@ -7748,14 +7748,17 @@ void Store_GetInventory(int client, StringMap items)
 	}
 }
 
-// Role and subrole names as in weapons.cfg; false without a role
-bool Store_GetClientRole(int client, char[] role, int roleLength, char[] subrole, int subroleLength)
+// Role and subrole names as in weapons.cfg, as the team comp sees them; false without a role
+bool Store_GetClientRole(int client, char[] role, int roleLength, char[] subrole, int subroleLength, bool &debuffer, bool &buffer)
 {
-	if(ClientRole[client] == ROLE_NONE)
+	int show, roleId, sub, extra, debuff, buff;
+	if(!Store_RoleClientClass(client, show, roleId, sub, extra, debuff, buff))
 		return false;
 	
-	strcopy(role, roleLength, RoleNames[ClientRole[client]]);
-	switch(ClientSubRole[client])
+	debuffer = debuff != 0;
+	buffer = buff != 0;
+	strcopy(role, roleLength, RoleNames[roleId]);
+	switch(sub)
 	{
 		case SUBROLE_SINGLE:
 			strcopy(subrole, subroleLength, "single");

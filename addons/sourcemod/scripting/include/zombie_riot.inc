@@ -142,10 +142,12 @@ native int ZR_GetXp(int client);
  * @param roleLength	Role buffer size
  * @param subrole	Buffer for the subrole ("single", "aoe" or empty)
  * @param subroleLength	Subrole buffer size
+ * @param debuffer	True if the role weapon debuffs enemies
+ * @param buffer	True if the role weapon buffs allies
  * 
- * @return		False if the player has no role
+ * @return		False if the player has no role (also off the survivor team)
  */
-native bool ZR_GetClientRole(int client, char[] role, int roleLength, char[] subrole, int subroleLength);
+native bool ZR_GetClientRole(int client, char[] role, int roleLength, char[] subrole, int subroleLength, bool &debuffer, bool &buffer);
 
 /**
  * Returns the autoloadout a player follows

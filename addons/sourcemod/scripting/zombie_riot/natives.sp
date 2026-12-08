@@ -313,11 +313,14 @@ public any Native_ZR_SetXpAndLevel(Handle plugin, int numParams)
 public any Native_GetClientRole(Handle plugin, int numParams)
 {
 	char role[32], subrole[16];
-	if(!Store_GetClientRole(GetNativeCell(1), role, sizeof(role), subrole, sizeof(subrole)))
+	bool debuffer, buffer;
+	if(!Store_GetClientRole(GetNativeCell(1), role, sizeof(role), subrole, sizeof(subrole), debuffer, buffer))
 		return false;
 	
 	SetNativeString(2, role, GetNativeCell(3));
 	SetNativeString(4, subrole, GetNativeCell(5));
+	SetNativeCellRef(6, debuffer);
+	SetNativeCellRef(7, buffer);
 	return true;
 }
 
