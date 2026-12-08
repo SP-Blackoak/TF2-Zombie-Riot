@@ -7728,6 +7728,47 @@ int Store_GetItemName(int index, int client = 0, char[] buffer, int leng, bool t
 	return strcopy(buffer, leng, item.Name);
 }
 
+// Owned store items as item name -> level; hidden data items (counters, cash bonuses) are skipped
+void Store_GetInventory(int client, StringMap items)
+{
+	static Item item;
+	static ItemInfo info;
+	int length = StoreItems.Length;
+	for(int i; i < length; i++)
+	{
+		StoreItems.GetArray(i, item);
+		if(item.Owned[client] < 1 || item.Owned[client] > item.ItemInfos.Length)
+			continue;
+		
+		item.GetItemInfo(item.Owned[client] - 1, info);
+		if(item.Hidden && !info.Classname[0])
+			continue;
+		
+		items.SetValue(item.Name, item.Owned[client] - 1);
+	}
+}
+
+// Role and subrole names as in weapons.cfg; false without a role
+bool Store_GetClientRole(int client, char[] role, int roleLength, char[] subrole, int subroleLength)
+{
+	if(ClientRole[client] == ROLE_NONE)
+		return false;
+	
+	strcopy(role, roleLength, RoleNames[ClientRole[client]]);
+	switch(ClientSubRole[client])
+	{
+		case SUBROLE_SINGLE:
+			strcopy(subrole, subroleLength, "single");
+		
+		case SUBROLE_AOE:
+			strcopy(subrole, subroleLength, "aoe");
+		
+		default:
+			subrole[0] = 0;
+	}
+	return true;
+}
+
 int TranslateItemName(int client, const char[] name, const char[] Custom_Name = "", char[] buffer, int length)
 {
 	if(Custom_Name[0])

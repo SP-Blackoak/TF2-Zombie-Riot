@@ -240,6 +240,16 @@ bool AutoLoadouts_IsClientUsing(int client)
 	return ClientAutoLoadout[client].itemList != null;
 }
 
+// Autoloadout section name and steps left, -1 without one
+int AutoLoadouts_GetClientLoadout(int client, char[] name, int length)
+{
+	if (!AutoLoadouts_IsClientUsing(client))
+		return -1;
+	
+	strcopy(name, length, ClientAutoLoadout[client].name);
+	return ClientAutoLoadout[client].itemList.Length;
+}
+
 void AutoLoadouts_RemoveEnhancementsFromClientList(int client)
 {
 	// if we manually enhance a weapon or buy a different weapon, we should break the enhancement links

@@ -135,6 +135,59 @@ native void ZR_SetXpAndLevel(int client, int Xp);
 native int ZR_GetXp(int client);
 
 /**
+ * Returns the store role of a player, as named in weapons.cfg
+ * 
+ * @param client	Client index
+ * @param role		Buffer for the role ("ranged_dps", "melee_dps", "mage", "melee_tank", "ranged_tank", "mage_tank", "healer", "builder")
+ * @param roleLength	Role buffer size
+ * @param subrole	Buffer for the subrole ("single", "aoe" or empty)
+ * @param subroleLength	Subrole buffer size
+ * 
+ * @return		False if the player has no role
+ */
+native bool ZR_GetClientRole(int client, char[] role, int roleLength, char[] subrole, int subroleLength);
+
+/**
+ * Returns the autoloadout a player follows
+ * 
+ * @param client	Client index
+ * @param name		Buffer for the autoloadout section name in autoloadouts.cfg
+ * @param length	Buffer size
+ * 
+ * @return		Steps left, -1 if the player follows none
+ */
+native int ZR_GetAutoLoadout(int client, char[] name, int length);
+
+/**
+ * Adds the names of a player's perk machine perks
+ * 
+ * @param client	Client index
+ * @param perks		ArrayList of strings to push the perk names to
+ * 
+ * @noreturn
+ */
+native void ZR_GetPerks(int client, ArrayList perks);
+
+/**
+ * Adds a player's owned store items, hidden data items excluded
+ * 
+ * @param client	Client index
+ * @param items		StringMap to fill with item name -> pap level (0 = unpapped)
+ * 
+ * @noreturn
+ */
+native void ZR_GetInventory(int client, StringMap items);
+
+/**
+ * Returns the cash a player can spend
+ * 
+ * @param client	Client index
+ * 
+ * @return		Cash
+ */
+native int ZR_GetCash(int client);
+
+/**
  * Called when a difficulty is selected
  * Will be called after all votes are done
  * 
@@ -334,5 +387,10 @@ public void __pl_zombie_riot_SetNTVOptional()
 	MarkNativeAsOptional("ZR_OnLoudPrefix");
 	MarkNativeAsOptional("ZR_IsLoudActive");
 	MarkNativeAsOptional("ZR_SetLoudPrefix");
+	MarkNativeAsOptional("ZR_GetClientRole");
+	MarkNativeAsOptional("ZR_GetAutoLoadout");
+	MarkNativeAsOptional("ZR_GetPerks");
+	MarkNativeAsOptional("ZR_GetInventory");
+	MarkNativeAsOptional("ZR_GetCash");
 }
 #endif

@@ -29,6 +29,11 @@ void Natives_PluginLoad()
 	CreateNative("ZR_SetXpAndLevel", Native_ZR_SetXpAndLevel);
 	CreateNative("ZR_GetXp", Native_ZR_GetXp);
 	CreateNative("ZR_SetLoudPrefix", Native_ZR_OnLoudPrefix);
+	CreateNative("ZR_GetClientRole", Native_GetClientRole);
+	CreateNative("ZR_GetAutoLoadout", Native_GetAutoLoadout);
+	CreateNative("ZR_GetPerks", Native_GetPerks);
+	CreateNative("ZR_GetInventory", Native_GetInventory);
+	CreateNative("ZR_GetCash", Native_GetCash);
 	MarkNativeAsOptional("ZR_IsLoudActive");
 
 	OnDifficultySet = new GlobalForward("ZR_OnDifficultySet", ET_Ignore, Param_Cell, Param_String, Param_Cell);
@@ -303,4 +308,48 @@ public any Native_ZR_SetXpAndLevel(Handle plugin, int numParams)
 	Level[client] = XpToLevel(XPSet);
 	Native_ZR_OnGetXP(client, XPSet, 1);
 	return 0;
+}
+
+public any Native_GetClientRole(Handle plugin, int numParams)
+{
+	char role[32], subrole[16];
+	if(!Store_GetClientRole(GetNativeCell(1), role, sizeof(role), subrole, sizeof(subrole)))
+		return false;
+	
+	SetNativeString(2, role, GetNativeCell(3));
+	SetNativeString(4, subrole, GetNativeCell(5));
+	return true;
+}
+
+public any Native_GetAutoLoadout(Handle plugin, int numParams)
+{
+	char name[128];
+	int left = AutoLoadouts_GetClientLoadout(GetNativeCell(1), name, sizeof(name));
+	if(left != -1)
+		SetNativeString(2, name, GetNativeCell(3));
+	
+	return left;
+}
+
+public any Native_GetPerks(Handle plugin, int numParams)
+{
+	int client = GetNativeCell(1);
+	ArrayList perks = GetNativeCell(2);
+	for(int i = 1; i < sizeof(PerkNames); i++)
+	{
+		if(i_CurrentEquippedPerk[client] & (1 << (i - 1)))
+			perks.PushString(PerkNames[i]);
+	}
+	return 0;
+}
+
+public any Native_GetInventory(Handle plugin, int numParams)
+{
+	Store_GetInventory(GetNativeCell(1), GetNativeCell(2));
+	return 0;
+}
+
+public any Native_GetCash(Handle plugin, int numParams)
+{
+	return Store_GetPlayerCash(GetNativeCell(1), false);
 }
