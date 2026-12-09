@@ -486,6 +486,9 @@ static void DoMultiScalingTest(int InPutPlayer, int InPutRebel, float OutPut[9])
 	if(Dungeon_Mode() || Rogue_Mode())
 		playercount *= GetScaledPlayerCountMulti(float(InPutPlayer), 0.125);
 
+	if(Dungeon_Mode() || Rogue_Mode())
+		playercount *= GetScaledPlayerCountMulti(InPutPlayer, 0.125);
+
 	float multi = playercount / 4.0;
 
 	Rogue_Rift_MultiScale(multi);
