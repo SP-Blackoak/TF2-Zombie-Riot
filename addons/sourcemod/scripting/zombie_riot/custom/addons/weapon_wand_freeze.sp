@@ -516,7 +516,13 @@ public void Weapon_Wand_Freeze_NPCTakeDamage(int victim, int &attacker, int &inf
 	if(NpcStats_IsEnemyTrueFrozen(victim) && f_TimeFrozenStill[victim] > GetGameTime(victim)) {
 		float bonusDamage = 1.15;
 		if(Wand_Freeze_CurrentPap[attacker] > 3)
+		{
+			bonusDamage = 1.35;
+		}
+		else if(Wand_Freeze_CurrentPap[attacker] > 2)
+		{
 			bonusDamage = 1.25;
+		}
 		
 		damage *= bonusDamage;
 		DisplayCritAboveNpc(victim, attacker, true, _, _, false);
@@ -524,15 +530,49 @@ public void Weapon_Wand_Freeze_NPCTakeDamage(int victim, int &attacker, int &inf
 	}
 	else
 	{
-		if(Wand_Freeze_CurrentPap[attacker] > 2)
+		switch(Wand_Freeze_CurrentPap[attacker])
 		{
-			ApplyStatusEffect(attacker, victim, "Cryo", 1.5);
-			Elemental_AddCyroDamage(victim, attacker, RoundFloat(damage * 0.15), 1);
-		}
-		else
-		{
-			ApplyStatusEffect(attacker, victim, "Freeze", 1.5);
-			Elemental_AddCyroDamage(victim, attacker, RoundFloat(damage * 0.25), 0);
+			case 0:
+			{
+				ApplyStatusEffect(attacker, victim, "Freeze", 1.5);
+				Elemental_AddCyroDamage(victim, attacker, RoundFloat(damage * 0.2), 0);
+			}
+			case 1:
+			{
+				ApplyStatusEffect(attacker, victim, "Freeze", 1.5);
+				Elemental_AddCyroDamage(victim, attacker, RoundFloat(damage * 0.225), 0);
+			}
+			case 2:
+			{
+				if(GetGameTime() <= Wand_Freeze_M2_Expire[attacker])
+				{
+					ApplyStatusEffect(attacker, victim, "Cryo", 1.5);
+					Elemental_AddCyroDamage(victim, attacker, RoundFloat(damage * 0.25), 1);
+				}
+				else
+				{
+					ApplyStatusEffect(attacker, victim, "Freeze", 1.5);
+					Elemental_AddCyroDamage(victim, attacker, RoundFloat(damage * 0.25), 0);
+				}
+			}
+			case 3:
+			{
+				ApplyStatusEffect(attacker, victim, "Cryo", 1.5);
+				Elemental_AddCyroDamage(victim, attacker, RoundFloat(damage * 0.15), 1);
+			}
+			case 4:
+			{
+				if(GetGameTime() <= Wand_Freeze_M2_Expire[attacker])
+				{
+					ApplyStatusEffect(attacker, victim, "Near Zero", 1.5);
+					Elemental_AddCyroDamage(victim, attacker, RoundFloat(damage * 0.125), 2);
+				}
+				else
+				{
+					ApplyStatusEffect(attacker, victim, "Cryo", 1.5);
+					Elemental_AddCyroDamage(victim, attacker, RoundFloat(damage * 0.125), 1);
+				}
+			}
 		}
 	}
 }
