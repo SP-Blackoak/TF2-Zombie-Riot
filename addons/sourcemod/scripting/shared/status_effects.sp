@@ -12360,18 +12360,44 @@ static void BlackFlames_Timer(int entity, StatusEffect Apply_MasterStatusEffect,
 void StatusEffects_BlackOak()
 {
 	StatusEffect data;
+	
+	data.Blank();
+	
 	strcopy(data.BuffName, sizeof(data.BuffName), "Identifying Targets");
 	strcopy(data.HudDisplay, sizeof(data.HudDisplay), "IT");
 	strcopy(data.AboveEnemyDisplay, sizeof(data.AboveEnemyDisplay), "");
 	//-1.0 means unused
-	data.DamageTakenMulti 			= 0.2;
-	data.DamageDealMulti			= -1.0;
-	data.AttackspeedBuff			= -1.0;
-	data.MovementspeedModif			= -1.0;
+	data.DamageTakenMulti 			= 0.1;
 	data.Positive 					= false;
 	data.ShouldScaleWithPlayerCount	= false;
-	data.Slot						= 0;
-	data.SlotPriority				= 0;
+	data.Slot						= 1000;
+	data.SlotPriority				= 1;
+	StatusEffect_AddGlobal(data);
+	
+	data.Blank();
+	
+	strcopy(data.BuffName, sizeof(data.BuffName), "Identifying Targets+");
+	strcopy(data.HudDisplay, sizeof(data.HudDisplay), "[IT]");
+	strcopy(data.AboveEnemyDisplay, sizeof(data.AboveEnemyDisplay), "");
+	//-1.0 means unused
+	data.DamageTakenMulti 			= 0.15;
+	data.Positive 					= false;
+	data.ShouldScaleWithPlayerCount	= false;
+	data.Slot						= 1000;
+	data.SlotPriority				= 2;
+	StatusEffect_AddGlobal(data);
+	
+	data.Blank();
+	
+	strcopy(data.BuffName, sizeof(data.BuffName), "Identifying Targets++");
+	strcopy(data.HudDisplay, sizeof(data.HudDisplay), "[[IT]]");
+	strcopy(data.AboveEnemyDisplay, sizeof(data.AboveEnemyDisplay), "");
+	//-1.0 means unused
+	data.DamageTakenMulti 			= 0.2;
+	data.Positive 					= false;
+	data.ShouldScaleWithPlayerCount	= false;
+	data.Slot						= 1000;
+	data.SlotPriority				= 3;
 	StatusEffect_AddGlobal(data);
 }
 #endif

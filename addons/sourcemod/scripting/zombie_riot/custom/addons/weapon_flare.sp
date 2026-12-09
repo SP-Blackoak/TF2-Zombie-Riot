@@ -4,15 +4,24 @@
 #define SOUND_KILLINGORDER_FIRE      "Weapon_ManMelter.Single"
 #define SOUND_KILLINGORDER_FIRE_CRIT "Weapon_ManMelter.SingleCrit"
 
+static int WeaponLevel[MAXPLAYERS + 1];
+
 /**
  * "func_mapstart"
  * Precache sound for killing order (ManMelter)
  */
 public void KillingOrder_Precache()
 {
+	Zero(WeaponLevel);
+	
 	PrecacheScriptSound(SOUND_KILLINGORDER_FIRE);
 	PrecacheScriptSound(SOUND_KILLINGORDER_FIRE_CRIT);
 	PrecacheSound("physics/metal/metal_box_impact_bullet1.wav");
+}
+
+public void KillingOrder_Enable(int client, int weapon)
+{
+	WeaponLevel[client] = RoundFloat(Attributes_Get(weapon, 868, 0.0));
 }
 
 /**
@@ -160,7 +169,17 @@ public void KillingOrder_OnDealDamage(int victim, int &attacker, int &inflictor,
 	if((zr_custom_damage & ZR_DAMAGE_DO_NOT_APPLY_BURN_OR_BLEED))
 		return;
 	
-	ApplyStatusEffect(attacker, victim, "Identifying Targets", 4.0);
+	char buffer[64];
+	switch(WeaponLevel[attacker])
+	{
+		case 2: buffer = "Identifying Targets";
+		case 3: buffer = "Identifying Targets+";
+		case 4: buffer = "Identifying Targets++";
+		default: buffer = "Identifying Targets++";
+	}
+	
+	if(buffer[0])
+		ApplyStatusEffect(attacker, victim, buffer, 4.0);
 }
 
 void CalcCorrectWeaponShootPosition(const float vecOffset[3], float vecStartPosition[3], const float vecAngles[3]) {

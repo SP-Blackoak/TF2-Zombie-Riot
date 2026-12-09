@@ -4190,6 +4190,26 @@
 	}
 	"Identifying Targets Desc"
 	{
+		"en"	"Increases Damage Taken by 10％"
+		"ko"	"대상이 받는 피해가 10％ 증가합니다."
+	}
+	"Identifying Targets+"
+	{
+		"en"	"Identifying Targets+"
+		"ko"	"타겟 식별+"
+	}
+	"Identifying Targets+ Desc"
+	{
+		"en"	"Increases Damage Taken by 15％"
+		"ko"	"대상이 받는 피해가 15％ 증가합니다."
+	}
+	"Identifying Targets++"
+	{
+		"en"	"Identifying Targets++"
+		"ko"	"타겟 식별++"
+	}
+	"Identifying Targets++ Desc"
+	{
 		"en"	"Increases Damage Taken by 20％"
 		"ko"	"대상이 받는 피해가 20％ 증가합니다."
 	}
