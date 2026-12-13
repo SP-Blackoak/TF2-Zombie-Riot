@@ -1169,6 +1169,8 @@ public void OnPostThink(int client)
 	#if defined ZR
 				if(Enmity_HudText(client, buffer, sizeof(buffer), had_An_ability))
 					had_An_ability = true;
+				if(LevelPerks_HudText(client, buffer, sizeof(buffer), had_An_ability))
+					had_An_ability = true;
 	#endif
 	#if defined RPG
 				//Form res
@@ -1865,7 +1867,7 @@ public void Player_OnTakeDamageAlivePost(int victim, int attacker, int inflictor
 		}
 	}
 	ArmorDisplayClient(victim);
-	LevelPerks_OnPlayerHurt(victim, damage);
+	LevelPerks_OnPlayerHurt(victim, damage, damagetype);
 #endif
 	RegainTf2Buffs(victim);
 

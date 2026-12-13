@@ -1310,6 +1310,7 @@ public void OnMapEnd()
 	Spawns_MapEnd();
 	Vehicle_MapEnd();
 	NPC_MapEnd();
+	Enmity_MapEnd();
 	VScript_MapEnd();
 #endif
 

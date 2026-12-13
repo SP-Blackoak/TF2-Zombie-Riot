@@ -71,7 +71,7 @@ public void Weapon_Spike_Layer(int client, int weapon, bool crit, int slot)
 			return;
 		}
 		
-		float Calculate_HP_Spikes = 45.0; 
+		float Calculate_HP_Spikes = 90.0; 
 		Calculate_HP_Spikes *= 2.0;
 		Calculate_HP_Spikes *= 0.7;
 		
@@ -170,7 +170,7 @@ public void Weapon_Spike_Layer_PAP(int client, int weapon, bool crit, int slot)
 			return;
 		}
 		
-		float Calculate_HP_Spikes = 55.0; 
+		float Calculate_HP_Spikes = 110.0; 
 		Calculate_HP_Spikes *= 2.0;
 		Calculate_HP_Spikes *= 0.7;
 		

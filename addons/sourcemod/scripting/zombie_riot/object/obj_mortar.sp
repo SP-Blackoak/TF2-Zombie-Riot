@@ -242,7 +242,7 @@ public Action MortarFire(Handle timer, DataPack pack)
 	{
 		if(IsValidEntity(Building))
 		{
-			float damage = 7.0;
+			float damage = 17.5;
 							
 			damage *= 30.0;
 			

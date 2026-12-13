@@ -2802,6 +2802,14 @@ methodmap CClotBody < CBaseCombatCharacter
 			//this is entirely ignored.
 			return;
 		}
+#if defined ZR
+		float EnmityGoal[3];
+		if(Enmity_WalkGoal(this.index, EnmityGoal))
+		{
+			this.SetGoalVector(EnmityGoal, ignoretime);
+			return;
+		}
+#endif
 #if defined RTS
 		if(IsObject(target) || i_IsABuilding[target] || i_IsVehicle[target] || i_IsNpcType[target] == 1)
 #else
@@ -2901,6 +2909,18 @@ methodmap CClotBody < CBaseCombatCharacter
 			//this is entirely ignored.
 			return;
 		}
+#if defined ZR
+		float EnmityGoal[3];
+		if(Enmity_WalkGoal(this.index, EnmityGoal))
+		{
+			if((ignoretime || DelayPathing(this.index)) && this.m_bPathing)
+			{
+				this.GetPathFollower().ComputeToPos(this.GetBot(), EnmityGoal);
+				AddDelayPather(this.index, EnmityGoal);
+			}
+			return;
+		}
+#endif
 		if(ignoretime || DelayPathing(this.index))
 		{
 			/*
@@ -3346,6 +3366,9 @@ methodmap CClotBody < CBaseCombatCharacter
 	}
 	public int FireRocket(float vecTarget[3], float rocket_damage, float rocket_speed, const char[] rocket_model = "", float model_scale = 1.0, int flags = 0, float offset = 0.0, int inflictor = INVALID_ENT_REFERENCE) //No defaults, otherwise i cant even judge.
 	{
+#if defined ZR
+		Enmity_NpcFired(this.index, vecTarget, true);
+#endif
 		float vecForward[3], vecSwingStart[3], vecAngles[3];
 		//this.GetVectors(vecForward, vecSwingStart, vecAngles);
 
@@ -3401,6 +3424,9 @@ methodmap CClotBody < CBaseCombatCharacter
 	 bool do_aoe_dmg=false , bool FromBlueNpc=true, bool Override_Spawn_Loc = false,
 	 float Override_VEC[3] = {0.0,0.0,0.0}, int flags = 0, int inflictor = INVALID_ENT_REFERENCE, float bonusdmg = 1.0, bool hide_projectile = true)
 	{
+#if defined ZR
+		Enmity_NpcFired(this.index, vecTarget, true);
+#endif
 		float vecSwingStart[3], vecAngles[3];
 		//this.GetVectors(vecForward, vecSwingStart, vecAngles);
 		
@@ -3446,6 +3472,9 @@ methodmap CClotBody < CBaseCombatCharacter
 	}
 	public int FireGrenade(float vecTarget[3], float grenadespeed = 800.0, float damage, char[] model)
 	{
+#if defined ZR
+		Enmity_NpcFired(this.index, vecTarget, true);
+#endif
 		int entity = CreateEntityByName("tf_projectile_pipe");
 		if(IsValidEntity(entity))
 		{
@@ -3509,6 +3538,9 @@ methodmap CClotBody < CBaseCombatCharacter
     }
 	public int FireArrow(float vecTarget[3], float rocket_damage, float rocket_speed, const char[] rocket_model = "", float model_scale = 1.0, float offset = 0.0, int inflictor = INVALID_ENT_REFERENCE, int entitytofirefrom = -1) //No defaults, otherwise i cant even judge.
 	{
+#if defined ZR
+		Enmity_NpcFired(this.index, vecTarget, true);
+#endif
 		//ITS NOT actually an arrow, because of an ANNOOOOOOOOOOOYING sound.
 		float vecSwingStart[3], vecAngles[3];
 		//this.GetVectors(vecForward, vecSwingStart, vecAngles);
@@ -6712,6 +6744,9 @@ public void NpcBaseThink(int iNPC)
 		//is npc somehow outside any nav mesh
 		NpcStuckInSomethingOutOfBonunds(npc, iNPC);
 	}
+#if defined ZR
+	Enmity_NpcThink(iNPC);
+#endif
 	Function func = func_NPCThink[iNPC];
 	if(func && func != INVALID_FUNCTION)
 	{
@@ -7791,6 +7826,9 @@ stock void TE_Particle(const char[] Name, float origin[3]=NULL_VECTOR, float sta
 
 stock int FireBullet(int m_pAttacker, int iWeapon, float m_vecSrc[3], float m_vecDirShooting[3], float m_flDamage, float m_flDistance, int nDamageType, const char[] tracerEffect, int client = -1, float bonus_entity_damage = 5.0, const char[] szAttachment = "muzzle")
 {
+#if defined ZR
+	Enmity_NpcFired(m_pAttacker, m_vecSrc, false);
+#endif
 	float vecEnd[3];
 	vecEnd[0] = m_vecSrc[0] + m_vecDirShooting[0] * m_flDistance; 
 	vecEnd[1] = m_vecSrc[1] + m_vecDirShooting[1] * m_flDistance;

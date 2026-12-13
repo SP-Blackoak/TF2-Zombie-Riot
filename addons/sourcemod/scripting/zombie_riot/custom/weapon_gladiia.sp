@@ -444,7 +444,7 @@ static void PullAbilityM2(int client, int weapon, int slot, int cost, int streng
 			if(force >= 0)
 			{
 				if(module)
-					SDKHooks_TakeDamage(entity, client, client, 3200.0, DMG_CLUB, weapon);
+					SDKHooks_TakeDamage(entity, client, client, 4160.0, DMG_CLUB, weapon);
 
 				FreezeNpcInTime(entity, 0.3 + (force * 0.1));
 				Custom_Knockback(client, entity, -1500.0, true, true, true, 0.3 + (force * 0.1));
@@ -454,7 +454,7 @@ static void PullAbilityM2(int client, int weapon, int slot, int cost, int streng
 			else if(force == -1)
 			{
 				if(module)
-					SDKHooks_TakeDamage(entity, client, client, 280.0, DMG_CLUB, weapon);
+					SDKHooks_TakeDamage(entity, client, client, 364.0, DMG_CLUB, weapon);
 
 				FreezeNpcInTime(entity, 0.2);
 				Custom_Knockback(client, entity, -300.0, true, true, true, 0.2);
@@ -464,7 +464,7 @@ static void PullAbilityM2(int client, int weapon, int slot, int cost, int streng
 			else if(force == -2)
 			{
 				if(module)
-					SDKHooks_TakeDamage(entity, client, client, 24.0, DMG_CLUB, weapon);
+					SDKHooks_TakeDamage(entity, client, client, 31.2, DMG_CLUB, weapon);
 
 				FreezeNpcInTime(entity, 0.5);
 

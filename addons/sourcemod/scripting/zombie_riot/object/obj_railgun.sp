@@ -229,7 +229,7 @@ static void Railgun_Boom(int client, int obj)
 	bool IsBuildingCarried = IsPlayerCarringOrMounted(client, obj);
 	
 	int BEAM_BeamRadius = 40;
-	float Strength = 13.0;
+	float Strength = 26.0;
 	if(IsBuildingCarried)
 		Strength *= 0.9;
 	

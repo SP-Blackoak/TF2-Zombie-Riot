@@ -130,7 +130,7 @@ void ObjectSentrygun_ClotThink(ObjectSentrygun npc)
 		npc.PlayShootSound();
 		if(IsValidEnemy(npc.index, target))
 		{
-			float damageDealt = 10.0;
+			float damageDealt = 25.0;
 			if(Owner <= MaxClients)
 			{
 				damageDealt *= Attributes_GetOnPlayer(Owner, 287, true);
