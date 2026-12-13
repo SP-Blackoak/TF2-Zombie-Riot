@@ -20,7 +20,7 @@ void Nailgun_Map_Precache()
 
 public void Weapon_Nailgun(int client, int weapon, bool crit)
 {
-	float damage = 7.5;
+	float damage = 26.25;
 	float attack_speed;
 	attack_speed = 1.0 / Attributes_GetOnPlayer(client, 343, true, true); //Sentry attack speed bonus
 				

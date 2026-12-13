@@ -3538,7 +3538,7 @@
 	}
 	"Broken Rapier Desc"
 	{
-		"en"	"A rapier that has been degraded to a state of hopelessness.\n-This weapon can headshot.\n-Hitting speed you up\n-You have no backwards walking penalty."
+		"en"	"A rapier that has been degraded to a state of hopelessness.\n-This weapon can headshot.\n-Hitting speed you up\n-You have no backwards walking penalty.\n-Press R to toggle on/off increased aggro"
 		"it"	"Una spada da taglio che è stata degradata a uno stato di disperazione: Quest'arma può colpire alla testa.\nLa velocità di colpo aumenta.\nNon hai penalità alla camminata all'indietro."
 		"ko" 	"절망적인 상태가 된 레이피어.\n-이 무기는 헤드샷이 가능\n-헤드샷시 이동 속도 증가.\n-후진시의 이동 속도 페널티 제거."
 	}
@@ -3733,7 +3733,7 @@
 	}
 	"Soul of Iron Desc"
 	{
-		"en"	"Deal 90％ less damage but become 25％ more resistant to damage\nThis Level Perk is only active while holding a Tank weapon."
+		"en"	"-Become 15％ more resistant to damage. However, taking 10 hits of damage reduces this resistance by 1.\n-Resistance regenerates 1％ every 10 seconds out of combat\n-10％ movespeed penalty\n-Can only be used with tank weapons"
 	}
 	"Soul of Severance Desc"
 	{
@@ -3741,7 +3741,7 @@
 	}
 	"Soul Of Hate Desc"
 	{
-		"en"	"Gain +2000 \"taunt\" which increases enemy aggression towards you"
+		"en"	"Gain +250 \"taunt\" which increases enemy aggression towards you"
 	}
 	"Soul of Ruina Desc"
 	{

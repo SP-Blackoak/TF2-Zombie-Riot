@@ -785,7 +785,7 @@ public void Timer_Do_Melee_Attack_Internal(DataPack pack)
 		}
 		else
 		{
-			damage = 30.0;	
+			damage = 90.0;	
 			damage *= WeaponDamageAttributeMultipliers(weapon, MULTIDMG_BUILDER, client);
 
 #if defined ZR

@@ -7,11 +7,22 @@
 #define SOUL_TRUESIGHT_MAX		75.0
 #define SOUL_SEVERANCE_MAX		90.0
 #define SOUL_SEVERANCE_RANGE	140.0
+#define SOUL_IRON_MAX			15.0
+#define SOUL_IRON_HITS			10
+#define SOUL_IRON_LOSS			1.0
+#define SOUL_IRON_REGEN			1.0
+#define SOUL_IRON_REGEN_TIME	10.0
+#define SOUL_IRON_SPEED			0.9
 
 static float TrueSightStacks[MAXPLAYERS+1];
 static float TrueSightTime[MAXPLAYERS+1];
 static float SeveranceLoss[MAXPLAYERS+1];
 static float SeveranceTime[MAXPLAYERS+1];
+static float IronLost[MAXPLAYERS+1];
+static int IronHits[MAXPLAYERS+1];
+static float IronRegenAt[MAXPLAYERS+1];
+static bool IronSlow[MAXPLAYERS+1];
+static int IronSlowCount[MAXPLAYERS+1];
 
 static int BuildingRef[MAXENTITIES];
 static float BuildingPlaced[MAXENTITIES];
@@ -25,6 +36,9 @@ void LevelPerks_ResetClient(int client)
 	TrueSightTime[client] = 0.0;
 	SeveranceLoss[client] = 0.0;
 	SeveranceTime[client] = 0.0;
+	IronLost[client] = 0.0;
+	IronHits[client] = 0;
+	IronRegenAt[client] = 0.0;
 	BuildingSelected[client] = 0;
 	OwnsTwoBuildings[client] = false;
 }
@@ -102,9 +116,64 @@ static float Severance_Bonus(int client)
 	return SOUL_SEVERANCE_MAX - SeveranceLoss[client];
 }
 
-void LevelPerks_OnPlayerHurt(int victim, float damage)
+static float Iron_Resistance(int client)
 {
-	if(victim < 1 || victim > MaxClients || !b_SoulSeverance[victim] || damage <= 0.0)
+	if(IronLost[client] <= 0.0)
+		return SOUL_IRON_MAX;
+
+	float gameTime = GetGameTime();
+	if(IronRegenAt[client] > gameTime + SOUL_IRON_REGEN_TIME)
+		IronRegenAt[client] = gameTime + SOUL_IRON_REGEN_TIME;
+
+	while(IronLost[client] > 0.0 && IronRegenAt[client] <= gameTime)
+	{
+		IronLost[client] -= SOUL_IRON_REGEN;
+		IronRegenAt[client] += SOUL_IRON_REGEN_TIME;
+	}
+
+	if(IronLost[client] < 0.0)
+		IronLost[client] = 0.0;
+
+	return SOUL_IRON_MAX - IronLost[client];
+}
+
+static void Iron_Hit(int client)
+{
+	if(!LevelPerks_IronActive(client))
+		return;
+
+	Iron_Resistance(client);
+	IronRegenAt[client] = GetGameTime() + SOUL_IRON_REGEN_TIME;
+	if(++IronHits[client] < SOUL_IRON_HITS)
+		return;
+
+	IronHits[client] = 0;
+	IronLost[client] += SOUL_IRON_LOSS;
+	if(IronLost[client] > SOUL_IRON_MAX)
+		IronLost[client] = SOUL_IRON_MAX;
+}
+
+static void Iron_SpeedUpdate(int client)
+{
+	bool want = (LevelPerks_IronActive(client) && TeutonType[client] == TEUTON_NONE);
+	bool have = (IronSlow[client] && IronSlowCount[client] == ClientAttribResetCount[client]);
+	if(want == have)
+		return;
+
+	Attributes_SetMulti(client, 442, want ? SOUL_IRON_SPEED : (1.0 / SOUL_IRON_SPEED));
+	IronSlow[client] = want;
+	IronSlowCount[client] = ClientAttribResetCount[client];
+}
+
+void LevelPerks_OnPlayerHurt(int victim, float damage, int damagetype)
+{
+	if(victim < 1 || victim > MaxClients || damage <= 0.0)
+		return;
+
+	if(!(damagetype & (DMG_FALL|DMG_OUTOFBOUNDS)))
+		Iron_Hit(victim);
+
+	if(!b_SoulSeverance[victim])
 		return;
 
 	int maxhealth = SDKCall_GetMaxHealth(victim);
@@ -163,9 +232,6 @@ float LevelPerks_DamageDealtMulti(int attacker)
 	if(b_SoulIrln[attacker])
 		multi *= 1.2;
 
-	if(LevelPerks_IronActive(attacker))
-		multi *= 0.1;
-
 	if(LevelPerks_SeveranceActive(attacker))
 		multi *= 1.0 + (Severance_Bonus(attacker) / 100.0);
 
@@ -179,12 +245,49 @@ float LevelPerks_DamageTakenMulti(int victim)
 		return multi;
 
 	if(LevelPerks_IronActive(victim))
-		multi *= 0.75;
+		multi *= 1.0 - (Iron_Resistance(victim) / 100.0);
 
 	if(LevelPerks_BenevolenceActive(victim))
 		multi *= 1.25;
 
 	return multi;
+}
+
+bool LevelPerks_HudText(int client, char[] buffer, int length, bool spaced)
+{
+	Iron_SpeedUpdate(client);
+
+	bool shown;
+	if(LevelPerks_IronActive(client))
+	{
+		float res = Iron_Resistance(client);
+		int wait;
+		if(IronLost[client] > 0.0)
+			wait = RoundToCeil(IronRegenAt[client] - GetGameTime());
+
+		if(wait < 0)
+			wait = 0;
+
+		if(FloatAbs(res - float(RoundFloat(res))) < 0.05)
+			Format(buffer, length, "%s%s[Iron Soul: %d％ %ds]", buffer, (spaced || shown) ? " " : "", RoundFloat(res), wait);
+		else
+			Format(buffer, length, "%s%s[Iron Soul: %.1f％ %ds]", buffer, (spaced || shown) ? " " : "", res, wait);
+
+		shown = true;
+	}
+
+	if(LevelPerks_SeveranceActive(client))
+	{
+		Format(buffer, length, "%s%s[Severing Soul: %d％]", buffer, (spaced || shown) ? " " : "", RoundFloat(Severance_Bonus(client)));
+		shown = true;
+	}
+
+	if(LevelPerks_TrueSightActive(client))
+	{
+		Format(buffer, length, "%s%s[Seeing Soul: %d％]", buffer, (spaced || shown) ? " " : "", RoundFloat((LevelPerks_TrueSightMulti(client) - 1.0) * 100.0));
+		shown = true;
+	}
+	return shown;
 }
 
 static int UniqueBuildingsOwned(int client, const char[] plugin, bool &same)

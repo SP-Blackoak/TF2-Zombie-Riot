@@ -3,11 +3,11 @@
 
 #define ENMITY_PER_HU					0.5
 
-#define ENMITY_ROLE_TANK				4000.0
+#define ENMITY_ROLE_TANK				1500.0
 #define ENMITY_ROLE_DPS					0.0
 #define ENMITY_ROLE_HEALER				100.0
 #define ENMITY_ROLE_BUILDER				500.0
-#define ENMITY_ROLE_MELEE				1000.0
+#define ENMITY_ROLE_MELEE				500.0
 #define ENMITY_ROLE_OTHER				0.0
 
 #define ENMITY_DPS_STEP					0.1
@@ -62,7 +62,7 @@
 #define ENMITY_PULL_WINDOW				4.0
 #define ENMITY_PULL_LOCK				6.0
 
-#define ENMITY_SOUL_OF_HATE				2000.0
+#define ENMITY_SOUL_OF_HATE				250.0
 
 #define ENMITY_CURRENT_TARGET_BONUS		0.0
 #define ENMITY_BASE_CACHE				0.2
@@ -73,6 +73,18 @@
 #define ENMITY_VISUAL_GROUPS			16
 #define ENMITY_VISUAL_MAX_TEXTS			80
 #define ENMITY_VISUAL_TEXTLEN			32
+
+#define ENMITY_OPP_INTERVAL				0.2
+#define ENMITY_OPP_FRONT_DOT			0.5
+#define ENMITY_OPP_KEEP					1.15
+#define ENMITY_OPP_TOUCH_TIME			0.5
+#define ENMITY_RANGED_MIN_SHOTS			3
+#define ENMITY_RANGED_WALK_SHARE		0.25
+#define ENMITY_RANGED_STILL_TIME		3.0
+#define ENMITY_RANGED_LOCK				5.0
+#define ENMITY_NPC_IDS					4096
+#define ENMITY_RANGED_CONFIG			"enmity_ranged"
+#define ENMITY_RANGED_LEARNED			"data/zombie_riot/enmity_ranged_learned.cfg"
 
 static ConVar CvarEnmity;
 
@@ -96,11 +108,29 @@ static float AuraLast[MAXPLAYERS+1];
 static float ArmorCredit[MAXPLAYERS+1][MAXPLAYERS+1];
 static int LastHitNpc[MAXPLAYERS+1] = {INVALID_ENT_REFERENCE, ...};
 static bool Visualiser[MAXPLAYERS+1];
+static bool RapierTauntOff[MAXPLAYERS+1];
+static float RapierToggleLast[MAXPLAYERS+1];
 static int VisualText[ENMITY_VISUAL_GROUPS][MAXPLAYERS+1];
 static char VisualLast[ENMITY_VISUAL_GROUPS][MAXPLAYERS+1][ENMITY_VISUAL_TEXTLEN];
 static int VisualGroupNpc[ENMITY_VISUAL_GROUPS];
 static int VisualViewerGroup[MAXPLAYERS+1];
 static int VisualTextGroup[MAXENTITIES];
+static int OppKind[MAXENTITIES];
+static int OppRef[MAXENTITIES];
+static int OppAggro[MAXENTITIES];
+static float OppNext[MAXENTITIES];
+static float OppStill[MAXENTITIES];
+static float OppRangedLock[MAXENTITIES];
+static int TouchClient[MAXENTITIES];
+static float TouchTime[MAXENTITIES];
+static int PickRef[MAXENTITIES];
+static bool PickNew[MAXENTITIES];
+static int RangedShots[ENMITY_NPC_IDS];
+static int RangedWalking[ENMITY_NPC_IDS];
+static float RangedMax[ENMITY_NPC_IDS];
+static float RangedCfgRange[ENMITY_NPC_IDS] = {-1.0, ...};
+static int RangedCfgWalks[ENMITY_NPC_IDS] = {-1, ...};
+static bool RangedDirty;
 
 void Enmity_PluginStart()
 {
@@ -212,6 +242,13 @@ void Enmity_EntityCreated(int entity)
 	WeaponFlat[entity] = 0.0;
 	WeaponBurning[entity] = 0.0;
 	WeaponBleeding[entity] = 0.0;
+	OppKind[entity] = 0;
+	OppNext[entity] = 0.0;
+	OppStill[entity] = 0.0;
+	OppRangedLock[entity] = 0.0;
+	TouchClient[entity] = 0;
+	TouchTime[entity] = 0.0;
+	PickNew[entity] = false;
 }
 
 void Enmity_ResetClient(int client)
@@ -223,6 +260,8 @@ void Enmity_ResetClient(int client)
 	BaseCacheUntil[client] = 0.0;
 	AuraLast[client] = 0.0;
 	LastHitNpc[client] = INVALID_ENT_REFERENCE;
+	RapierTauntOff[client] = false;
+	RapierToggleLast[client] = 0.0;
 	for(int other; other <= MAXPLAYERS; other++)
 	{
 		ArmorCredit[client][other] = 0.0;
@@ -239,6 +278,178 @@ void Enmity_ResetClient(int client)
 	}
 }
 
+static void Enmity_RangedRead(const char[] path, StringMap ids, bool learned)
+{
+	if(!FileExists(path))
+		return;
+
+	KeyValues kv = new KeyValues("EnmityRanged");
+	if(kv.ImportFromFile(path) && kv.GotoFirstSubKey())
+	{
+		char plugin[64];
+		int id;
+		do
+		{
+			kv.GetSectionName(plugin, sizeof(plugin));
+			if(!ids.GetValue(plugin, id))
+				continue;
+
+			if(learned)
+			{
+				RangedShots[id] = kv.GetNum("shots");
+				RangedWalking[id] = kv.GetNum("shots_walking");
+				RangedMax[id] = kv.GetFloat("range");
+			}
+			else
+			{
+				RangedCfgRange[id] = kv.GetFloat("range", -1.0);
+				RangedCfgWalks[id] = kv.GetNum("walks", -1);
+			}
+		}
+		while(kv.GotoNextKey());
+	}
+	delete kv;
+}
+
+static void Enmity_RangedSave()
+{
+	if(!RangedDirty)
+		return;
+
+	RangedDirty = false;
+	char path[PLATFORM_MAX_PATH];
+	BuildPath(Path_SM, path, sizeof(path), ENMITY_RANGED_LEARNED);
+	KeyValues kv = new KeyValues("EnmityRanged");
+	if(FileExists(path))
+		kv.ImportFromFile(path);
+
+	char plugin[64];
+	int count = NPC_GetCount();
+	for(int id = 1; id < count && id < ENMITY_NPC_IDS; id++)
+	{
+		if(RangedShots[id] < 1)
+			continue;
+
+		NPC_GetPluginById(id, plugin, sizeof(plugin));
+		if(!kv.JumpToKey(plugin, true))
+			continue;
+
+		kv.SetNum("range", RoundToCeil(RangedMax[id]));
+		kv.SetNum("walks", (float(RangedWalking[id]) >= float(RangedShots[id]) * ENMITY_RANGED_WALK_SHARE) ? 1 : 0);
+		kv.SetNum("shots", RangedShots[id]);
+		kv.SetNum("shots_walking", RangedWalking[id]);
+		kv.GoBack();
+	}
+
+	kv.Rewind();
+	kv.ExportToFile(path);
+	delete kv;
+}
+
+void Enmity_ConfigSetup()
+{
+	Enmity_RangedSave();
+	for(int id; id < ENMITY_NPC_IDS; id++)
+	{
+		RangedShots[id] = 0;
+		RangedWalking[id] = 0;
+		RangedMax[id] = 0.0;
+		RangedCfgRange[id] = -1.0;
+		RangedCfgWalks[id] = -1;
+	}
+
+	StringMap ids = new StringMap();
+	char buffer[PLATFORM_MAX_PATH];
+	int count = NPC_GetCount();
+	for(int id = 1; id < count && id < ENMITY_NPC_IDS; id++)
+	{
+		NPC_GetPluginById(id, buffer, sizeof(buffer));
+		ids.SetValue(buffer, id, false);
+	}
+
+	BuildPath(Path_SM, buffer, sizeof(buffer), ENMITY_RANGED_LEARNED);
+	Enmity_RangedRead(buffer, ids, true);
+	BuildPath(Path_SM, buffer, sizeof(buffer), CONFIG_CFG, ENMITY_RANGED_CONFIG);
+	Enmity_RangedRead(buffer, ids, false);
+	delete ids;
+}
+
+void Enmity_MapEnd()
+{
+	Enmity_RangedSave();
+}
+
+void Enmity_NpcFired(int npc, const float aim[3], bool useAim)
+{
+	if(!Enmity_SearcherUses(npc))
+		return;
+
+	int id = i_NpcInternalId[npc];
+	if(id < 1 || id >= ENMITY_NPC_IDS)
+		return;
+
+	CClotBody body = view_as<CClotBody>(npc);
+	float pos[3], other[3];
+	WorldSpaceCenter(npc, pos);
+	float dist = -1.0;
+	int target = body.m_iTarget;
+	if(target > 0 && target < MAXENTITIES && IsValidEntity(target))
+	{
+		WorldSpaceCenter(target, other);
+		dist = GetVectorDistance(pos, other);
+	}
+
+	if(useAim)
+	{
+		float aimDist = GetVectorDistance(pos, aim);
+		if(dist < 0.0 || aimDist < dist)
+			dist = aimDist;
+	}
+
+	if(dist < 0.0)
+		return;
+
+	if(RangedShots[id] >= 1000000)
+	{
+		RangedShots[id] /= 2;
+		RangedWalking[id] /= 2;
+	}
+
+	RangedShots[id]++;
+	if(body.m_bPathing && body.m_flSpeed > 0.0)
+		RangedWalking[id]++;
+
+	if(dist > RangedMax[id])
+		RangedMax[id] = dist;
+
+	RangedDirty = true;
+}
+
+static float Enmity_RangedRange(int npc)
+{
+	if(OppRangedLock[npc] > GetGameTime())
+		return 0.0;
+
+	int id = i_NpcInternalId[npc];
+	if(id < 1 || id >= ENMITY_NPC_IDS)
+		return 0.0;
+
+	bool learned = (RangedShots[id] >= ENMITY_RANGED_MIN_SHOTS);
+	bool walks;
+	if(RangedCfgWalks[id] >= 0)
+		walks = (RangedCfgWalks[id] > 0);
+	else
+		walks = (learned && float(RangedWalking[id]) >= float(RangedShots[id]) * ENMITY_RANGED_WALK_SHARE);
+
+	if(!walks)
+		return 0.0;
+
+	if(RangedCfgRange[id] >= 0.0)
+		return RangedCfgRange[id];
+
+	return learned ? RangedMax[id] : 0.0;
+}
+
 void Enmity_WaveEnd()
 {
 	for(int client; client <= MAXPLAYERS; client++)
@@ -246,6 +457,8 @@ void Enmity_WaveEnd()
 		WavePenalty[client] = 0.0;
 		BaseCacheUntil[client] = 0.0;
 	}
+
+	Enmity_RangedSave();
 }
 
 void Enmity_SoulOfHate(int client, bool state)
@@ -494,6 +707,9 @@ static float Enmity_PlayerBase(int client)
 	{
 		value += WeaponFlat[weapon];
 		value += Enmity_WeaponState(client, weapon);
+
+		if(RapierTauntOff[client] && value > 0.0 && i_CustomWeaponEquipLogic[weapon] == WEAPON_RAPIER)
+			value = 0.0;
 	}
 
 	BaseCache[client] = value;
@@ -546,6 +762,265 @@ static float Enmity_Distance(int npc, int client)
 	GetEntPropVector(npc, Prop_Data, "m_vecAbsOrigin", pos1);
 	GetClientAbsOrigin(client, pos2);
 	return GetVectorDistance(pos1, pos2);
+}
+
+public bool Enmity_TraceWorld(int entity, int contentsMask, any data)
+{
+	if(entity == 0)
+		return true;
+
+	if(entity < 0 || entity >= MAXENTITIES)
+		return false;
+
+	return b_is_a_brush[entity];
+}
+
+static bool Enmity_CanSee(int npc, int target)
+{
+	float from[3], to[3];
+	WorldSpaceCenter(npc, from);
+	if(target > 0 && target <= MaxClients)
+		GetClientEyePosition(target, to);
+	else
+		WorldSpaceCenter(target, to);
+
+	Handle trace = TR_TraceRayFilterEx(from, to, MASK_SOLID, RayType_EndPoint, Enmity_TraceWorld, npc);
+	bool hit = TR_DidHit(trace);
+	delete trace;
+	return !hit;
+}
+
+static int Enmity_AggroOf(int npc)
+{
+	int target = view_as<CClotBody>(npc).m_iTarget;
+	if(OppKind[npc] && target > 0 && target == EntRefToEntIndex(OppRef[npc]))
+	{
+		int aggro = EntRefToEntIndex(OppAggro[npc]);
+		if(aggro > 0)
+			return aggro;
+	}
+	return target;
+}
+
+static float Enmity_MeleeReach(int npc)
+{
+	return b_IsGiant[npc] ? GIANT_ENEMY_MELEE_RANGE_FLOAT : NORMAL_ENEMY_MELEE_RANGE_FLOAT;
+}
+
+static float Enmity_CenterDistance(int entity, int target)
+{
+	float pos1[3], pos2[3];
+	WorldSpaceCenter(entity, pos1);
+	WorldSpaceCenter(target, pos2);
+	return GetVectorDistance(pos1, pos2);
+}
+
+static void Enmity_OppStart(int npc, int client, int kind, int aggro)
+{
+	OppKind[npc] = kind;
+	OppRef[npc] = EntIndexToEntRef(client);
+	OppAggro[npc] = EntIndexToEntRef(aggro);
+	OppStill[npc] = 0.0;
+	view_as<CClotBody>(npc).m_iTarget = client;
+	f_DelayComputingOfPath[npc] = 0.0;
+}
+
+static void Enmity_OppEnd(int npc)
+{
+	CClotBody body = view_as<CClotBody>(npc);
+	int aggro = EntRefToEntIndex(OppAggro[npc]);
+	OppKind[npc] = 0;
+	if(aggro > 0 && IsValidEnemy(npc, aggro, true))
+	{
+		body.m_iTarget = aggro;
+	}
+	else
+	{
+		body.m_flGetClosestTargetTime = 0.0;
+	}
+
+	f_DelayComputingOfPath[npc] = 0.0;
+}
+
+static bool Enmity_OppHolds(int npc, int client, float gameTime)
+{
+	if(!IsValidEnemy(npc, client, true))
+		return false;
+
+	int aggro = EntRefToEntIndex(OppAggro[npc]);
+	if(aggro < 1 || !IsValidEnemy(npc, aggro, true))
+		return false;
+
+	float reach = Enmity_MeleeReach(npc);
+	float aggroDist = Enmity_CenterDistance(npc, aggro);
+	if(aggroDist <= reach)
+		return false;
+
+	float dist = Enmity_CenterDistance(npc, client);
+	if(dist <= reach * ENMITY_OPP_KEEP || (TouchClient[npc] == client && TouchTime[npc] + ENMITY_OPP_TOUCH_TIME > gameTime))
+	{
+		OppKind[npc] = 1;
+		return true;
+	}
+
+	if(OppKind[npc] != 2)
+		return false;
+
+	float range = Enmity_RangedRange(npc);
+	if(range <= 0.0 || dist > range * ENMITY_OPP_KEEP)
+		return false;
+
+	if(aggroDist <= range && Enmity_CanSee(npc, aggro))
+		return false;
+
+	if(!Enmity_CanSee(npc, client))
+		return false;
+
+	if(view_as<CClotBody>(npc).m_bPathing)
+	{
+		OppStill[npc] = 0.0;
+	}
+	else if(OppStill[npc] <= 0.0)
+	{
+		OppStill[npc] = gameTime;
+	}
+	else if(OppStill[npc] + ENMITY_RANGED_STILL_TIME < gameTime)
+	{
+		OppRangedLock[npc] = gameTime + ENMITY_RANGED_LOCK;
+		return false;
+	}
+	return true;
+}
+
+void Enmity_NpcThink(int npc)
+{
+	float gameTime = GetGameTime();
+	if(OppNext[npc] > gameTime && !PickNew[npc])
+		return;
+
+	OppNext[npc] = gameTime + ENMITY_OPP_INTERVAL;
+	bool picked = PickNew[npc];
+	PickNew[npc] = false;
+	if(!Enmity_SearcherUses(npc))
+	{
+		OppKind[npc] = 0;
+		return;
+	}
+
+	CClotBody body = view_as<CClotBody>(npc);
+	int target = body.m_iTarget;
+	if(OppKind[npc])
+	{
+		int opp = EntRefToEntIndex(OppRef[npc]);
+		if(opp < 1 || target != opp || (picked && EntRefToEntIndex(PickRef[npc]) == opp))
+		{
+			OppKind[npc] = 0;
+		}
+		else
+		{
+			if(!Enmity_OppHolds(npc, opp, gameTime))
+				Enmity_OppEnd(npc);
+
+			return;
+		}
+	}
+
+	if(target < 1 || target >= MAXENTITIES)
+		return;
+
+	if(target > MaxClients && i_IsABuilding[target])
+		return;
+
+	if(!IsValidEnemy(npc, target, true))
+		return;
+
+	float reach = Enmity_MeleeReach(npc);
+	float aggroDist = Enmity_CenterDistance(npc, target);
+	if(aggroDist <= reach)
+		return;
+
+	float range = Enmity_RangedRange(npc);
+	if(range > 0.0 && aggroDist <= range && Enmity_CanSee(npc, target))
+		range = 0.0;
+
+	int bumped = (TouchTime[npc] + ENMITY_OPP_TOUCH_TIME > gameTime) ? TouchClient[npc] : 0;
+	float pos[3], other[3], ang[3], facing[3], dir[3];
+	GetEntPropVector(npc, Prop_Data, "m_vecAbsOrigin", pos);
+	GetEntPropVector(npc, Prop_Data, "m_angRotation", ang);
+	ang[0] = 0.0;
+	ang[2] = 0.0;
+	GetAngleVectors(ang, facing, NULL_VECTOR, NULL_VECTOR);
+
+	int inReach, inRange;
+	float inReachDist, inRangeDist;
+	for(int client = 1; client <= MaxClients; client++)
+	{
+		if(client == target || !IsClientInGame(client) || !IsPlayerAlive(client))
+			continue;
+
+		GetClientAbsOrigin(client, other);
+		float dist = GetVectorDistance(pos, other);
+		bool isClose = (client == bumped || dist <= reach);
+		if(!isClose && (range <= 0.0 || dist > range))
+			continue;
+
+		if(Vehicle_Driver(client) != -1 || !IsValidEnemy(npc, client, client == bumped))
+			continue;
+
+		if(isClose)
+		{
+			if(inReach && dist >= inReachDist)
+				continue;
+
+			if(client != bumped)
+			{
+				MakeVectorFromPoints(pos, other, dir);
+				dir[2] = 0.0;
+				NormalizeVector(dir, dir);
+				if(GetVectorDotProduct(facing, dir) < ENMITY_OPP_FRONT_DOT)
+					continue;
+			}
+
+			if(!Enmity_CanSee(npc, client))
+				continue;
+
+			inReach = client;
+			inReachDist = dist;
+		}
+		else
+		{
+			if(inReach || (inRange && dist >= inRangeDist))
+				continue;
+
+			if(!Enmity_CanSee(npc, client))
+				continue;
+
+			inRange = client;
+			inRangeDist = dist;
+		}
+	}
+
+	if(inReach)
+	{
+		Enmity_OppStart(npc, inReach, 1, target);
+	}
+	else if(inRange)
+	{
+		Enmity_OppStart(npc, inRange, 2, target);
+	}
+}
+
+bool Enmity_WalkGoal(int npc, float goal[3])
+{
+	if(npc < 0 || npc >= MAXENTITIES || OppKind[npc] != 2)
+		return false;
+
+	int aggro = EntRefToEntIndex(OppAggro[npc]);
+	if(aggro < 1 || view_as<CClotBody>(npc).m_iTarget != EntRefToEntIndex(OppRef[npc]))
+		return false;
+
+	GetEntPropVector(aggro, Prop_Data, "m_vecAbsOrigin", goal);
+	return true;
 }
 
 bool Enmity_PickTarget(int entity, float fldistancelimit, float fldistancelimitAllyNPC, const float EntityLocation[3], bool UseVectorDistance, float MinimumDistance, int &result)
@@ -659,7 +1134,7 @@ bool Enmity_PickTarget(int entity, float fldistancelimit, float fldistancelimitA
 		}
 	}
 
-	int current = view_as<CClotBody>(entity).m_iTarget;
+	int current = Enmity_AggroOf(entity);
 	float best;
 	bool found;
 	for(int i; i < count; i++)
@@ -677,7 +1152,13 @@ bool Enmity_PickTarget(int entity, float fldistancelimit, float fldistancelimitA
 				continue;
 
 			float straight = UseVectorDistance ? distance : GetVectorDistance(targetPos[i], EntityLocation, false);
-			value = Enmity_Total(entity, who, straight);
+			float own = Enmity_PlayerBase(who);
+			value = own + RelEnmity[entity][who] + Enmity_Conditional(entity, who, straight);
+
+			if(own > 0.0 && !Enmity_CanSee(entity, who))
+			{
+				value -= own;
+			}
 
 			if(i_CurrentEquippedPerk[who] & PERK_BLOODY)
 				distance *= 1.4142;
@@ -719,6 +1200,11 @@ bool Enmity_PickTarget(int entity, float fldistancelimit, float fldistancelimitA
 			best = value;
 			result = GetClosestTarget_EnemiesToCollect[i];
 		}
+	}
+	if(!UseVectorDistance)
+	{
+		PickRef[entity] = (result > 0) ? EntIndexToEntRef(result) : INVALID_ENT_REFERENCE;
+		PickNew[entity] = true;
 	}
 	return true;
 }
@@ -780,7 +1266,14 @@ static void Enmity_TryPull(int npc, int client)
 bool Enmity_TouchRule(int npc, int target)
 {
 	if(target > 0 && target <= MaxClients)
-		return Enmity_SearcherUses(npc);
+	{
+		if(!Enmity_SearcherUses(npc))
+			return false;
+
+		TouchClient[npc] = target;
+		TouchTime[npc] = GetGameTime();
+		return true;
+	}
 
 	if(npc > MaxClients && npc < MAXENTITIES && PullTime[npc] > 0.0 && target > MaxClients && target < MAXENTITIES && i_IsABuilding[target])
 	{
@@ -1365,7 +1858,7 @@ void Enmity_GearBanter(int client)
 			if(!Enmity_IsEnemyNpc(npc) || !IsValidEntity(npc))
 				continue;
 
-			if(view_as<CClotBody>(npc).m_iTarget != client)
+			if(Enmity_AggroOf(npc) != client)
 				continue;
 
 			Enmity_BanterHandOver(npc, client, target);
@@ -1440,4 +1933,22 @@ void Enmity_GearStance(int client)
 
 	EmitSoundToAll("player/invuln_off_vaccinator.wav", client, SNDCHAN_STATIC, 80, _, 1.0);
 	SetAbilityCooldownM3(client, ENMITY_STANCE_COOLDOWN * CooldownReductionAmount(client));
+}
+
+#define ENMITY_RAPIER_TOGGLE_HOLD		0.6
+
+public void Weapon_Rapier_TauntToggle(int client, int weapon, bool crit, int slot)
+{
+	float gameTime = GetGameTime();
+	bool held = (RapierToggleLast[client] <= gameTime && RapierToggleLast[client] + ENMITY_RAPIER_TOGGLE_HOLD > gameTime);
+	RapierToggleLast[client] = gameTime;
+	if(held)
+		return;
+
+	RapierTauntOff[client] = !RapierTauntOff[client];
+	BaseCacheUntil[client] = 0.0;
+	if(RapierTauntOff[client])
+		ClientCommand(client, "playgamesound player/invuln_off_vaccinator.wav");
+	else
+		ClientCommand(client, "playgamesound player/invuln_on_vaccinator.wav");
 }

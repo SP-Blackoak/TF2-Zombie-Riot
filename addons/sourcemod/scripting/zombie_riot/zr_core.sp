@@ -4095,6 +4095,9 @@ bool ZR_AllowLastman()
 	//during raidbosses, allow lastman (that disallow buildings)
 	if(RaidbossIgnoreBuildingsLogic(3))
 		return true;
+
+	if(!b_IsAloneOnServer && !BetWar_Mode())
+		return true;
 		
 	return false;
 }

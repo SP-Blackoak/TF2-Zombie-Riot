@@ -1262,6 +1262,7 @@ void NPC_ConfigSetup()
 	KevinmeryFollower_Setup();
 
 	VScript_CacheNPCs();
+	Enmity_ConfigSetup();
 	//precache instantlyx
 	if(HasNTOnServer())
 		NPC_GetByPlugin("npc_nothing_there");
