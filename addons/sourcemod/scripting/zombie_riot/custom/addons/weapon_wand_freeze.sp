@@ -408,8 +408,8 @@ static void Weapon_Wand_Freeze_SharedAttack(int client, int weapon, int count)
 	
 	// ParticleEffectAt(pos, "utaunt_snowflakesaura_rings", castTime);
 	
-	TE_SetupBeamRingPoint(pos, radius, 0.0, g_Ruina_Laser_BEAM, g_Ruina_Laser_BEAM, 0, 1, castTime, 3.0, 0.1, color, 1, 0);
-	TE_SendToAllExceptClient(client);
+	// TE_SetupBeamRingPoint(pos, radius, 0.0, g_Ruina_Laser_BEAM, g_Ruina_Laser_BEAM, 0, 1, castTime, 3.0, 0.1, color, 1, 0);
+	// TE_SendToAllExceptClient(client);
 	
 	TE_SetupBeamRingPoint(pos, radius * 2.0, 0.0, g_Ruina_Laser_BEAM, g_Ruina_Laser_BEAM, 0, 1, castTime, 3.0, 0.1, color, 1, 0);
 	TE_SendToClient(client);
@@ -465,8 +465,8 @@ static void Weapon_Wand_Freeze_Spawn(int client, int weapon, int countMax, int c
 	else
 	{
 		// ParticleEffectAt(pos, "utaunt_snowflakesaura_rings", castTime);
-		TE_SetupBeamRingPoint(pos, radius, 0.0, g_Ruina_Laser_BEAM, g_Ruina_Laser_BEAM, 0, 1, castTime, 3.0, 0.1, { 120, 120, 240, 120 }, 1, 0);
-		TE_SendToAllExceptClient(client);
+		// TE_SetupBeamRingPoint(pos, radius, 0.0, g_Ruina_Laser_BEAM, g_Ruina_Laser_BEAM, 0, 1, castTime, 3.0, 0.1, { 120, 120, 240, 120 }, 1, 0);
+		// TE_SendToAllExceptClient(client);
 		
 		TE_SetupBeamRingPoint(pos, radius * 2.0, 0.0, g_Ruina_Laser_BEAM, g_Ruina_Laser_BEAM, 0, 1, castTime, 3.0, 0.1, { 120, 120, 240, 120 }, 1, 0);
 		TE_SendToClient(client);
@@ -489,7 +489,7 @@ static void Weapon_Wand_Freeze_Spawn(int client, int weapon, int countMax, int c
 static void Weapon_Wand_Freeze_Attack(int client, int weapon, float pos[3], float radius, float damage)
 {
 	EmitSoundToAll(SOUND_WAND_CRYO_FREEZE, 0, SNDCHAN_STATIC, 80, _, 0.65, SNDPITCH_NORMAL, -1, pos);
-	ParticleEffectAt(pos, "xms_snowburst", 1.0);
+	ParticleEffectAt(pos, "xms_snowburst_child02", 1.0);
 	
 	int EnemiesHitMax = 2;
 	switch(Wand_Freeze_CurrentPap[client])
@@ -558,19 +558,19 @@ public void Weapon_Wand_Freeze_NPCTakeDamage(int victim, int &attacker, int &inf
 			case 3:
 			{
 				ApplyStatusEffect(attacker, victim, "Cryo", 1.5);
-				Elemental_AddCyroDamage(victim, attacker, RoundFloat(damage * 0.15), 1);
+				Elemental_AddCyroDamage(victim, attacker, RoundFloat(damage * 0.125), 1);
 			}
 			case 4:
 			{
 				if(GetGameTime() <= Wand_Freeze_M2_Expire[attacker])
 				{
 					ApplyStatusEffect(attacker, victim, "Near Zero", 1.5);
-					Elemental_AddCyroDamage(victim, attacker, RoundFloat(damage * 0.125), 2);
+					Elemental_AddCyroDamage(victim, attacker, RoundFloat(damage * 0.15), 2);
 				}
 				else
 				{
 					ApplyStatusEffect(attacker, victim, "Cryo", 1.5);
-					Elemental_AddCyroDamage(victim, attacker, RoundFloat(damage * 0.125), 1);
+					Elemental_AddCyroDamage(victim, attacker, RoundFloat(damage * 0.15), 1);
 				}
 			}
 		}
